@@ -41,6 +41,12 @@
   label.artist { display: block; font-weight: 700; font-size: 1.1rem; margin: 16px 0 6px; }
   input[type=text] { width: 100%; box-sizing: border-box; font-size: 1.1rem; padding: 12px; border-radius: 12px;
                      border: 1px solid #3a5a7a; background: #0d2236; color: #fff; }
+  #reset { margin-top: 28px; }
+  #reset p { margin: 8px 0; font-size: .9rem; color: var(--muted); }
+  #reset .row button { font-weight: 700; }
+  #reset button.armed { border-color: #ff9a9a; background: rgba(255,120,120,.2); color: #fff; }
+  #reset input[type=password] { width: 100%; box-sizing: border-box; font-size: 1rem; padding: 10px; border-radius: 10px;
+                                border: 1px solid #3a5a7a; background: #0d2236; color: #fff; }
 </style>
 </head>
 <body>
@@ -102,6 +108,18 @@
     </div>
   </section>
   <div id="status"></div>
+  <details id="reset">
+    <summary>🧹 Start over (clear the screen)</summary>
+    <p>Removes the children's drawings so the screen starts empty again, for example before a new class
+      or event. The built-in animals stay. This can't be undone.</p>
+    <label id="resetTokenRow" class="hidden"><p>Admin token:</p><input type="password" id="resetToken" autocomplete="off"></label>
+    <div class="row">
+      <button data-clear="ocean">🌊 Ocean</button>
+      <button data-clear="country">🌾 Countryside</button>
+      <button data-clear="all">Both</button>
+    </div>
+    <p id="resetStatus"></p>
+  </details>
   <p class="sub" style="text-align:center;margin-top:30px"><a id="sheetLink" href="/template" target="_blank">Printable drawing sheets</a></p>
 </main>
 
@@ -406,6 +424,49 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// ---- start over: clear the drawings from one scene or both. Each button needs a second tap.
+(() => {
+  const box = $('reset'), out = $('resetStatus'), tokenEl = $('resetToken');
+  const LAND = Creatures.LAND, NAMES = { ocean: 'ocean', country: 'countryside', all: 'ocean and countryside' };
+  const LABELS = { ocean: '🌊 Ocean', country: '🌾 Countryside', all: 'Both' };
+  tokenEl.value = sessionStorage.getItem('adminToken') || '';
+  tokenEl.oninput = () => sessionStorage.setItem('adminToken', tokenEl.value);
+  let counts = { ocean: 0, country: 0, all: 0 }, armed = null, disarmT;
+  const buttons = [...box.querySelectorAll('[data-clear]')];
+  const label = () => buttons.forEach((b) => {
+    const w = b.dataset.clear;
+    b.classList.toggle('armed', armed === w);
+    b.textContent = armed === w ? `Tap again to remove ${counts[w]}` : `${LABELS[w]} (${counts[w]})`;
+    b.disabled = !counts[w];
+  });
+  async function refresh() {
+    try {
+      const all = await (await fetch('/api/fish')).json();
+      const land = all.filter((f) => LAND.includes(f.type)).length;
+      counts = { ocean: all.length - land, country: land, all: all.length };
+    } catch {}
+    label();
+  }
+  box.addEventListener('toggle', () => {
+    if (!box.open) return;
+    out.textContent = ''; armed = null; refresh();
+    fetch('/api/info').then((r) => r.json()).then((i) => $('resetTokenRow').classList.toggle('hidden', !i.protected)).catch(() => {});
+  });
+  buttons.forEach((b) => (b.onclick = async () => {
+    const w = b.dataset.clear;
+    if (armed !== w) { armed = w; label(); clearTimeout(disarmT); disarmT = setTimeout(() => { armed = null; label(); }, 4000); return; }
+    armed = null; clearTimeout(disarmT); buttons.forEach((x) => (x.disabled = true));
+    out.className = ''; out.textContent = 'Clearing…';
+    try {
+      const r = await fetch('/api/clear', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Token': tokenEl.value }, body: JSON.stringify({ scene: w }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(r.status === 403 ? 'Wrong admin token.' : d.error || 'Something went wrong.');
+      out.className = 'ok'; out.textContent = `Done: removed ${d.removed} drawing${d.removed === 1 ? '' : 's'} from the ${NAMES[w]}. ✨`;
+    } catch (e) { out.className = 'err'; out.textContent = e.message; }
+    refresh();
+  }));
+})();
 </script>
 </body>
 </html>

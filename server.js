@@ -25,6 +25,7 @@ const STATE_FILE = path.join(DATA, 'state.json');
 const SCENES = ['ocean', 'country'];
 let scene = 'ocean';
 try { const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).scene; if (SCENES.includes(s)) scene = s; } catch {}
+const LAND = ['cow', 'sheep', 'pig', 'horse', 'prince', 'princess', 'animal']; // countryside; the rest live in the ocean
 const TYPES = ['fish', 'turtle', 'crab', 'seahorse', 'jelly', 'cow', 'sheep', 'pig', 'horse', 'prince', 'princess', 'animal'];
 
 const MIME = {
@@ -120,7 +121,7 @@ const server = http.createServer(async (req, res) => {
 
     // API
     if (p === '/api/fish' && req.method === 'GET') return sendJson(res, 200, fish);
-    if (p === '/api/info' && req.method === 'GET') return sendJson(res, 200, { lan: lanAddresses(), port: PORT });
+    if (p === '/api/info' && req.method === 'GET') return sendJson(res, 200, { lan: lanAddresses(), port: PORT, protected: !!ADMIN_TOKEN });
     if (p === '/api/scene' && req.method === 'GET') return sendJson(res, 200, { scene });
     if (p === '/api/scene' && req.method === 'POST') {
       const s = JSON.parse((await readBody(req, 1000)).toString() || '{}').scene;
@@ -155,6 +156,20 @@ const server = http.createServer(async (req, res) => {
       fs.rm(path.join(FISH_DIR, gone.id + '.png'), { force: true }, () => {});
       broadcast('remove', { id: gone.id });
       return sendJson(res, 200, { ok: true });
+    }
+
+    // Start over: remove every drawing from one scene ({ scene: 'ocean' | 'country' }) or from both ('all')
+    if (p === '/api/clear' && req.method === 'POST') {
+      if (!isAdmin(req, url)) return sendJson(res, 403, { error: 'Bad admin token' });
+      let which = 'all';
+      try { which = JSON.parse((await readBody(req, 1024)).toString() || '{}').scene || 'all'; } catch {}
+      if (!['ocean', 'country', 'all'].includes(which)) return sendJson(res, 400, { error: 'Unknown scene' });
+      const hit = (f) => which === 'all' || (which === 'country') === LAND.includes(f.type);
+      const gone = fish.filter(hit);
+      fish = fish.filter((f) => !hit(f));
+      saveDb();
+      for (const f of gone) { fs.rm(path.join(FISH_DIR, f.id + '.png'), { force: true }, () => {}); broadcast('remove', { id: f.id }); }
+      return sendJson(res, 200, { removed: gone.length });
     }
 
     // Static

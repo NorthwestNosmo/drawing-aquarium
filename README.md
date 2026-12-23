@@ -17,7 +17,7 @@ The console prints the addresses to use:
 | Page | What it's for |
 |---|---|
 | `http://<this-pc-ip>:8080/aquarium` | Live view. Open it on the projector/TV PC and press **F** (or double-click) for fullscreen. Tap/click the water to scatter the fish. |
-| `http://<this-pc-ip>:8080/upload` | Open it on a phone or tablet on the same Wi-Fi. Take a photo of the drawing, check the swimming preview, then release it. |
+| `http://<this-pc-ip>:8080/upload` | Open it on a phone or tablet on the same Wi-Fi. Take a photo of the drawing, check the swimming preview, then release it. **Start over** at the bottom clears the drawings from the ocean, the countryside or both (tap twice to confirm), for example before a new class. |
 | `/template` | Printable coloring sheets (landscape): fish, turtle, crab, seahorse, jellyfish, cow, sheep, pig, horse, prince, princess, and a blank "any animal" sheet. Ready-made PDFs of all of them are in the `Coloring Pages` folder. |
 | `/admin` | Remove drawings (moderation). |
 
@@ -28,7 +28,7 @@ On Windows, allow Node through the firewall the first time it starts (Private ne
 Environment variables:
 
 - `PORT=8080`: port to listen on
-- `ADMIN_TOKEN=secret`: require this token to delete fish on `/admin`
+- `ADMIN_TOKEN=secret`: require this token to delete drawings on `/admin` and to use **Start over** on the upload page
 - `DATA_DIR=/path`: where drawings and settings are kept (default `data/` next to `server.js`)
 
 ```powershell
@@ -86,8 +86,8 @@ Drawings are kept in `./data` next to `docker-compose.yml`. Update with `git pul
 
 - Phones and the projector PC must be able to reach the server on port 8080. On a home or school
   network, give the container a fixed IP (or a DHCP reservation) so the address on the screen never changes.
-- The app is made for a local network. Anyone who can open `/upload` can add drawings and switch the
-  scene, so don't expose it to the open internet without a login in front of it (for example a reverse
+- The app is made for a local network. Anyone who can open `/upload` can add drawings, switch the
+  scene and (unless `ADMIN_TOKEN` is set) clear the screen, so don't expose it to the open internet without a login in front of it (for example a reverse
   proxy with a password).
 - Screens reload themselves when the server is updated, so a projector can be left running.
 
