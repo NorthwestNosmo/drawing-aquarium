@@ -1,0 +1,87 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drawing sheets</title>
+<style>
+  @page { size: landscape; margin: 12mm; }
+  html, body { margin: 0; background: #fff; color: #333; font-family: system-ui, sans-serif; }
+  .sheet { max-width: 1000px; margin: 20px auto; text-align: center; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  p { margin: 0 0 14px; color: #666; }
+  #art svg { width: 100%; height: auto; max-height: 72vh; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 16px; }
+  .tabs a { padding: 10px 18px; border-radius: 10px; background: #eef3f8; color: #234; text-decoration: none; font-weight: 600; }
+  .tabs a.on { background: #2fa8ff; color: #fff; }
+  .name { margin-top: 10px; font-size: 20px; color: #777; text-align: left; }
+  @media print {
+    .noprint { display: none !important; }
+    .sheet { margin: 0; max-width: none; }
+    h1 { font-size: 22pt; } p { font-size: 11pt; margin-bottom: 4mm; }
+    #art svg { width: 100%; height: 150mm; max-height: 150mm; }
+  }
+</style>
+</head>
+<body>
+<div class="tabs noprint">
+  <a href="?type=fish" data-t="fish">🐟 Fish</a>
+  <a href="?type=turtle" data-t="turtle">🐢 Turtle</a>
+  <a href="?type=crab" data-t="crab">🦀 Crab</a>
+  <a href="?type=seahorse" data-t="seahorse">🐴 Seahorse</a>
+  <a href="?type=jelly" data-t="jelly">🪼 Jellyfish</a>
+  <a href="?type=cow" data-t="cow">🐄 Cow</a>
+  <a href="?type=sheep" data-t="sheep">🐑 Sheep</a>
+  <a href="?type=pig" data-t="pig">🐖 Pig</a>
+  <a href="?type=horse" data-t="horse">🐎 Horse</a>
+  <a href="?type=prince" data-t="prince">🤴 Prince</a>
+  <a href="?type=princess" data-t="princess">👸 Princess</a>
+  <a href="?type=animal" data-t="animal">🐾 Any animal</a>
+</div>
+<div class="sheet">
+  <h1 id="title"></h1>
+  <p id="tip"></p>
+  <div id="art"></div>
+</div>
+<div class="noprint" style="text-align:center;margin:16px"><button onclick="print()" style="font-size:18px;padding:10px 20px">Print</button></div>
+
+<template id="fish">
+  <svg viewBox="0 0 1000 560" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#bbb" stroke-width="5" stroke-linejoin="round">
+    <path d="M300 280 C 380 120, 640 110, 780 230 C 820 260, 820 300, 780 330 C 640 450, 380 440, 300 280 Z"/>
+    <path d="M305 280 L 150 150 C 185 230, 185 330, 150 410 Z"/>
+    <path d="M470 160 C 520 70, 610 80, 660 175"/>
+    <path d="M500 400 C 530 470, 590 470, 620 410"/>
+    <circle cx="720" cy="250" r="18"/>
+    <path d="M640 190 C 610 250, 610 310, 640 370"/>
+    <path stroke="#ddd" stroke-dasharray="14 10" d="M820 520 L 960 520 M 940 505 L 960 520 L 940 535"/>
+  </svg>
+</template>
+<template id="animal">
+  <svg viewBox="0 0 1000 560" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#ccc" stroke-width="4">
+    <path stroke-dasharray="14 10" d="M60 500 L 940 500"/>
+    <path stroke="#ddd" stroke-dasharray="14 10" d="M820 540 L 960 540 M 940 525 L 960 540 L 940 555"/>
+  </svg>
+</template>
+<script src="/creatures.js"></script>
+<script>
+const type = new URLSearchParams(location.search).get('type') || 'fish';
+document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.t === type));
+const art = document.getElementById('art');
+if (type === 'animal') {
+  document.getElementById('title').textContent = 'Draw your own animal!';
+  document.getElementById('tip').textContent = 'Draw any animal from the side, standing on the line and facing the arrow →. Color it in brightly. (The dashed lines are light enough to disappear.)';
+  art.appendChild(document.getElementById('animal').content.cloneNode(true));
+} else if (type === 'fish') {
+  document.getElementById('title').textContent = 'Draw & color your fish!';
+  document.getElementById('tip').textContent = 'Color inside the outline, or draw your very own fish. Keep it facing the arrow →';
+  art.appendChild(document.getElementById('fish').content.cloneNode(true));
+} else {
+  const label = Creatures.DEFS[type].label.toLowerCase();
+  document.getElementById('title').textContent = `Color your ${label}!`;
+  const moves = { crab: 'can move its claws and legs.', turtle: 'can move its flippers.', seahorse: 'can move its fin and tail.', jelly: 'can move its tentacles.', prince: 'can ride off on the horse.', princess: 'can ride off on the horse.' }[type] || 'can move its legs, head and tail.';
+  document.getElementById('tip').textContent = 'Color it in any way you like. Stay inside the lines and don\'t draw anything else on the page, so your ' + label + ' ' + moves;
+  art.innerHTML = Creatures.templateSVG(type);
+}
+document.title = document.getElementById('title').textContent;
+</script>
+</body>
+</html>

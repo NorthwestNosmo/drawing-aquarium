@@ -1,0 +1,12 @@
+:root { --bg: #071a2c; --fg: #eaf6ff; --muted: #9ec3df; --accent: #2fa8ff; }
+* { -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: #8fd0ff; }
+button { font: inherit; font-size: 1rem; padding: 12px 14px; border-radius: 12px; border: 1px solid #2c4d6d;
+  background: #12304b; color: var(--fg); cursor: pointer; }
+button:hover { background: #18405f; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #002238; font-weight: 700; }
+button.primary:hover { background: #59bbff; }
+button.secondary { background: transparent; }

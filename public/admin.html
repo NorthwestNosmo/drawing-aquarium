@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manage fish</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  main { max-width: 1000px; margin: 0 auto; padding: 20px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .item { background: #12304b; border-radius: 14px; padding: 10px; text-align: center; }
+  .item img { width: 100%; height: 110px; object-fit: contain; background: #0d5f95; border-radius: 10px; }
+  .item div { font-size: .85rem; color: var(--muted); margin: 6px 0; min-height: 1.2em; word-break: break-word; }
+  input { font-size: 1rem; padding: 10px; border-radius: 10px; border: 1px solid #3a5a7a; background: #0d2236; color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Manage fish</h1>
+  <p>Admin token (only needed if the server was started with <code>ADMIN_TOKEN</code>):
+    <input id="token" type="password" placeholder="token"></p>
+  <p id="count"></p>
+  <div id="grid"></div>
+</main>
+<script>
+const tokenEl = document.getElementById('token');
+tokenEl.value = sessionStorage.getItem('adminToken') || '';
+tokenEl.addEventListener('input', () => sessionStorage.setItem('adminToken', tokenEl.value));
+
+async function load() {
+  const list = await (await fetch('/api/fish')).json();
+  document.getElementById('count').textContent = `${list.length} drawings`;
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  for (const f of list.slice().reverse()) {
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.innerHTML = `<img loading="lazy"><div></div><button>Remove</button>`;
+    el.querySelector('img').src = f.src;
+    const icon = { fish: '🐟', turtle: '🐢', crab: '🦀', seahorse: '🐴', jelly: '🪼', cow: '🐄', sheep: '🐑', pig: '🐖', horse: '🐎', prince: '🤴', princess: '👸', animal: '🐾' }[f.type || 'fish'];
+    el.querySelector('div').textContent = icon + ' ' + (f.name || '—') + ' · ' + new Date(f.created).toLocaleString();
+    el.querySelector('button').onclick = async () => {
+      if (!confirm('Remove this drawing from the big screen?')) return;
+      const r = await fetch('/api/fish/' + f.id, { method: 'DELETE', headers: { 'X-Admin-Token': tokenEl.value } });
+      if (r.ok) el.remove(); else alert((await r.json()).error);
+    };
+    grid.appendChild(el);
+  }
+}
+load();
+</script>
+</body>
+</html>

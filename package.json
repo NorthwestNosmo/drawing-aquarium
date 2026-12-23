@@ -1,0 +1,9 @@
+{
+  "name": "drawing-aquarium",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted draw-a-fish aquarium: photograph a drawing, watch it swim on the big screen.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

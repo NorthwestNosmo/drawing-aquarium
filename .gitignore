@@ -1,0 +1,8 @@
+# Uploaded drawings, artist names and settings: never commit these
+data/
+
+node_modules/
+*.log
+.claude/
+.DS_Store
+Thumbs.db
