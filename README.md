@@ -59,7 +59,7 @@ drawings are kept in the data folder (`DATA_DIR`), so back that up and keep it w
 
    ```sh
    apt-get update && apt-get install -y git
-   git clone https://github.com/<you>/drawing-aquarium.git
+   git clone https://github.com/kingnosmo69/drawing-aquarium.git
    cd drawing-aquarium
    sh deploy/install-lxc.sh
    ```
@@ -74,7 +74,7 @@ Logs: `journalctl -u drawing-aquarium -f`.
 ### Option B: Docker
 
 ```sh
-git clone https://github.com/<you>/drawing-aquarium.git
+git clone https://github.com/kingnosmo69/drawing-aquarium.git
 cd drawing-aquarium
 # edit ADMIN_TOKEN in docker-compose.yml first
 docker compose up -d --build
@@ -203,3 +203,7 @@ flash; that can't be recovered.
   traveling sine wave, strongest at the tail.
 
 Back up or clear the `data/` folder to keep or reset the aquarium.
+
+## License
+
+MIT: see [LICENSE](LICENSE).
