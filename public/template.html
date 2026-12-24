@@ -63,7 +63,9 @@
 </template>
 <script src="/creatures.js"></script>
 <script>
-const type = new URLSearchParams(location.search).get('type') || 'fish';
+const asked = new URLSearchParams(location.search).get('type') || 'fish';
+// ?type=horse prints the current horse sheet; a design key (horse2) prints that design
+const sheet = Creatures.DEFS[asked] && Creatures.DEFS[asked].kind ? asked : Creatures.sheetFor(asked), type = Creatures.kindOf(sheet);
 document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.t === type));
 const art = document.getElementById('art');
 if (type === 'animal') {
@@ -75,11 +77,11 @@ if (type === 'animal') {
   document.getElementById('tip').textContent = 'Color inside the outline, or draw your very own fish. Keep it facing the arrow →';
   art.appendChild(document.getElementById('fish').content.cloneNode(true));
 } else {
-  const label = Creatures.DEFS[type].label.toLowerCase();
+  const label = Creatures.DEFS[sheet].label.toLowerCase();
   document.getElementById('title').textContent = `Color your ${label}!`;
   const moves = { crab: 'can move its claws and legs.', turtle: 'can move its flippers.', seahorse: 'can move its fin and tail.', jelly: 'can move its tentacles.', prince: 'can ride off on the horse.', princess: 'can ride off on the horse.' }[type] || 'can move its legs, head and tail.';
   document.getElementById('tip').textContent = 'Color it in any way you like. Stay inside the lines and don\'t draw anything else on the page, so your ' + label + ' ' + moves;
-  art.innerHTML = Creatures.templateSVG(type);
+  art.innerHTML = Creatures.templateSVG(sheet);
 }
 document.title = document.getElementById('title').textContent;
 </script>

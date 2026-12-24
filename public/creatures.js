@@ -100,14 +100,16 @@
   /** Builds a farm-animal definition from its shapes. */
   function farm(o) {
     const legNames = ['bF', 'bN', 'fF', 'fN']; // back-far, back-near, front-far, front-near
-    const legs = o.legX.map((x, i) => ({ name: legNames[i], line: [[x, o.legTop], [x, G - o.legW / 2]], w: o.legW }));
-    const hooves = o.hooves ? legs.map((l) => ({ kind: 'line', pts: [[l.line[0][0] - o.legW / 2 + 3, G - 34], [l.line[0][0] + o.legW / 2 - 3, G - 34]], thin: true })) : [];
+    // legs: straight bands (legX, legTop, legW) or drawn shapes (legShapes: [{ pts, pivot }] in the order above)
+    const legs = o.legShapes ? o.legShapes.map((l, i) => ({ name: legNames[i], shape: l.pts, pivot: l.pivot }))
+      : o.legX.map((x, i) => ({ name: legNames[i], line: [[x, o.legTop], [x, G - o.legW / 2]], w: o.legW }));
+    const hooves = o.hooves && !o.legShapes ? legs.map((l) => ({ kind: 'line', pts: [[l.line[0][0] - o.legW / 2 + 3, G - 34], [l.line[0][0] + o.legW / 2 - 3, G - 34]], thin: true })) : [];
     return {
       label: o.label, grazeAngle: o.graze, land: true,
       still: [o.body, ...(o.under || [])],       // the parts of the drawing that never move
       outlines: [
-        ...legs.map((l) => ({ kind: 'band', pts: l.line, width: l.w })), ...hooves,
-        { kind: 'band', pts: o.tail, width: o.tailW }, ...(o.tailExtra || []).map((pts) => ({ kind: 'shape', pts })),
+        ...legs.map((l) => (l.shape ? { kind: 'shape', pts: l.shape } : { kind: 'band', pts: l.line, width: l.w })), ...hooves,
+        o.tailShape ? { kind: 'shape', pts: o.tailShape } : { kind: 'band', pts: o.tail, width: o.tailW }, ...(o.tailExtra || []).map((pts) => ({ kind: 'shape', pts })),
         ...(o.under || []).map((pts) => ({ kind: 'shape', pts })),
         ...(o.neck || []).map((pts) => ({ kind: 'shape', pts })),           // under the body, so the join is hidden
         { kind: 'shape', pts: o.body }, ...(o.bodyDetail || []).map((pts) => ({ kind: 'shape', pts, thin: true })),
@@ -118,11 +120,13 @@
           : d.thin ? { kind: 'line', pts: d.thin, thin: true } : { kind: 'shape', pts: d.pts }),
       ],
       parts: [
-        ...legs.map((l) => ({ name: l.name, paths: [{ line: l.line, w: l.w }], pivot: [l.line[0][0], o.legTop + 10], behind: true, keep: [o.body] })),
-        { name: 'tail', paths: [{ line: o.tail, w: o.tailW }, ...(o.tailExtra || [])], pivot: o.tail[0], behind: true, keep: [o.body] },
-        { name: 'head', paths: [...(o.neck || []), ...o.headShapes], pivot: o.headPivot, keep: [o.body] },
+        ...legs.map((l) => ({ name: l.name, paths: [l.shape ? { pts: l.shape, pad: 7 } : { line: l.line, w: l.w }], pivot: l.pivot || [l.line[0][0], o.legTop + 10], behind: true, keep: [o.body] })),
+        { name: 'tail', paths: o.tailShape ? [{ pts: o.tailShape, pad: 7 }] : [{ line: o.tail, w: o.tailW }, ...(o.tailExtra || [])], pivot: o.tailPivot || o.tail[0], behind: true, keep: [o.body] },
+        { name: 'head', paths: [...(o.neck || []), ...o.headShapes], pivot: o.headPivot, keep: [o.body],
+          // the rider's hand can rest on the neck: leave it to the rider
+          minus: o.riderDots ? o.rider.filter((d) => d.pts || d.line).map((d) => (d.line ? { line: d.line, w: d.w - 14 } : { pts: d.pts, pad: 2 })) : null },
         // the rider sways gently in the saddle
-        ...(o.rider ? [{ name: 'rider', paths: o.rider.filter((d) => d.pts || d.line).map((d) => (d.line ? { line: d.line, w: d.w } : d.pts)), pivot: o.seat, keep: [o.body] }] : []),
+        ...(o.rider ? [{ name: 'rider', paths: o.rider.filter((d) => d.pts || d.line || (o.riderDots && d.at)).map((d) => (d.line ? { line: d.line, w: d.w } : d.at ? cloud(d.at[0], d.at[1], d.r + 4, d.r + 4, 1, 0) : d.pts)), pivot: o.seat, keep: [o.body] }] : []),
       ],
     };
   }
@@ -189,9 +193,7 @@
   // Riders sit on the horse's back (seat ~ [755, 420]), facing right like the horse.
   const riderFace = [{ at: [784, 246], r: 7 }, { thin: [[776, 272], [790, 279], [802, 270]] }];
   const crown = (y) => [[724, y + 50], [724, y], [743, y + 26], [760, y - 8], [777, y + 26], [796, y], [796, y + 52]];
-  const PRINCE = farm({
-    ...horseOpts, label: 'Prince', graze: 0.9, seat: [755, 430],
-    rider: [
+  const PRINCE_RIDER = [
       { pts: smooth([[705, 292], [748, 288], [712, 400], [672, 478], [628, 462], [668, 380]]) },   // cape
       { line: [[748, 430], [808, 458], [804, 540]], w: 46 },                                      // leg
       { pts: [[778, 532], [834, 532], [846, 572], [772, 574]] },                                   // boot
@@ -202,11 +204,9 @@
       { pts: ellipsePts(758, 250, 44, 46, 0, Math.PI * 2, 0.2) },                                 // head
       { pts: [[714, 250], [718, 212], [760, 198], [802, 212], [806, 234], [762, 224], [742, 254], [728, 280]] }, // hair
       { pts: crown(162) }, ...riderFace,
-    ],
-  });
-  const PRINCESS = farm({
-    ...horseOpts, label: 'Princess', graze: 0.9, seat: [755, 430],
-    rider: [
+  ];
+  const PRINCE = farm({ ...horseOpts, label: 'Prince', graze: 0.9, seat: [755, 430], rider: PRINCE_RIDER });
+  const PRINCESS_RIDER = [
       { pts: smooth([[712, 236], [722, 198], [766, 190], [806, 214], [800, 252], [772, 244], [754, 300], [740, 366], [702, 362], [698, 296]]) }, // long hair
       { pts: smooth([[720, 300], [792, 300], [806, 370], [850, 470], [864, 560], [742, 578], [656, 556], [688, 452], [712, 370]]) },        // gown
       { thin: [[710, 382], [806, 382]] },                                                         // waist
@@ -215,8 +215,33 @@
       { pts: ellipsePts(758, 250, 42, 44, 0, Math.PI * 2, 0.2) },                                // head
       { pts: [[722, 240], [730, 208], [770, 200], [800, 218], [797, 234], [768, 222], [744, 234]] }, // fringe
       { pts: crown(166) }, ...riderFace,
+  ];
+  const PRINCESS = farm({ ...horseOpts, label: 'Princess', graze: 0.9, seat: [755, 430], rider: PRINCESS_RIDER });
+
+  // ---- the realistic horse (sheet design 2), traced from "Standing Horse Outline Drawing" (OpenClipart, CC0,
+  // freesvg.org/standing-horse-outline-drawing), mirrored to face right and split into pieces. The tail is redrawn to hang
+  // clear of the hind legs. Its sheet shows only the outer outline. Drawings made on the first horse sheets keep the
+  // HORSE / PRINCE / PRINCESS rigs above.
+  const horse2Opts = {
+    label: 'Horse', graze: 1.4,
+    body: [[359, 387], [371, 369], [383, 357], [406, 341], [449, 305], [470, 292], [493, 282], [510, 279], [545, 275], [562, 275], [669, 290], [746, 297], [821, 297], [871, 288], [905, 302], [942, 362], [972, 430], [975, 472], [967, 484], [968, 487], [960, 502], [953, 511], [936, 523], [880, 540], [833, 534], [789, 535], [731, 539], [685, 536], [650, 527], [614, 511], [587, 494], [573, 491], [540, 565], [480, 592], [420, 578], [352, 556], [351, 523], [342, 475], [342, 446], [345, 428]],
+    legShapes: [
+      { pts: [[454, 597], [401, 657], [385, 682], [386, 726], [375, 768], [380, 783], [398, 810], [401, 819], [393, 822], [377, 823], [355, 815], [352, 811], [349, 803], [349, 795], [352, 792], [352, 788], [344, 770], [342, 745], [339, 722], [336, 700], [340, 670], [346, 630], [352, 590], [360, 550], [380, 520], [430, 540], [450, 580]], pivot: [400, 570] },
+      { pts: [[573, 491], [565, 502], [558, 519], [548, 576], [543, 591], [525, 630], [510, 654], [495, 690], [496, 712], [504, 748], [525, 801], [552, 830], [563, 846], [562, 850], [552, 853], [536, 853], [520, 850], [508, 844], [509, 839], [506, 829], [507, 820], [502, 814], [494, 813], [488, 804], [449, 660], [460, 630], [459, 604], [454, 597], [440, 560], [470, 505], [540, 470]], pivot: [510, 560] },
+      { pts: [[936, 523], [919, 572], [908, 644], [898, 691], [896, 723], [898, 762], [905, 788], [920, 813], [920, 820], [918, 822], [910, 825], [890, 823], [880, 818], [874, 808], [872, 797], [876, 788], [867, 781], [864, 777], [869, 746], [870, 701], [870, 680], [865, 674], [860, 640], [858, 580], [862, 535]], pivot: [900, 560] },
+      { pts: [[861, 678], [852, 697], [843, 736], [837, 777], [833, 781], [838, 785], [840, 797], [842, 800], [840, 805], [843, 817], [861, 842], [865, 857], [862, 860], [828, 860], [817, 853], [813, 845], [812, 830], [816, 825], [816, 821], [813, 814], [809, 809], [802, 807], [801, 796], [813, 749], [822, 687], [823, 650], [828, 626], [838, 546], [838, 538], [833, 534], [880, 530], [885, 560], [878, 620]], pivot: [850, 565] },
     ],
-  });
+    tailShape: [[362, 385], [320, 425], [285, 480], [258, 550], [240, 630], [232, 715], [238, 785], [255, 828], [278, 842], [296, 826], [290, 770], [287, 700], [290, 625], [300, 555], [320, 495], [345, 445], [372, 405], [396, 368]],
+    tailPivot: [380, 380], tail: [[380, 380]],
+    headShapes: [],
+    neck: [[[871, 288], [901, 275], [925, 260], [991, 234], [1016, 221], [1043, 215], [1072, 205], [1101, 199], [1148, 160], [1151, 160], [1148, 180], [1152, 184], [1188, 160], [1190, 168], [1185, 188], [1180, 200], [1174, 209], [1188, 225], [1191, 224], [1206, 256], [1227, 281], [1266, 336], [1266, 361], [1256, 375], [1250, 380], [1227, 379], [1223, 377], [1207, 359], [1181, 346], [1150, 327], [1142, 324], [1119, 320], [1104, 314], [1072, 336], [1053, 353], [1014, 405], [1001, 419], [975, 472], [930, 470], [880, 380], [870, 300]]],
+    headPivot: [915, 360],   // high at the withers, so the topline stays smooth while grazing
+  };
+  const shiftRider = (items, dx, dy) => { const m = (p) => p.map(([x, y]) => [x + dx, y + dy]);
+    return items.map((d) => d.pts ? { ...d, pts: m(d.pts) } : d.line ? { ...d, line: m(d.line) } : d.at ? { ...d, at: [d.at[0] + dx, d.at[1] + dy] } : d.thin ? { ...d, thin: m(d.thin) } : d); };
+  const HORSE2 = farm(horse2Opts);
+  const PRINCE2 = farm({ ...horse2Opts, label: 'Prince', graze: 0.9, seat: [720, 290], rider: [...shiftRider(PRINCE_RIDER, -35, -143), { pts: [[640, 310], [672, 262], [690, 268], [700, 305]] }], riderDots: true });
+  const PRINCESS2 = farm({ ...horse2Opts, label: 'Princess', graze: 0.9, seat: [720, 290], rider: shiftRider(PRINCESS_RIDER, -35, -143), riderDots: true });
 
   // outlines: what the printed template shows. kind: 'shape' (closed), 'line', 'band' (a thick limb), 'dot'
   const DEFS = {
@@ -287,6 +312,9 @@
       squashPivot: [800, 450], // bell pulses around here
     },
     cow: COW, sheep: SHEEP, pig: PIG, horse: HORSE, prince: PRINCE, princess: PRINCESS,
+    // second sheet design of the same kinds: printed for new drawings (see DESIGNS)
+    horse2: { ...HORSE2, kind: 'horse', outlineOnly: true }, prince2: { ...PRINCE2, kind: 'prince', outlineOnly: true },
+    princess2: { ...PRINCESS2, kind: 'princess', outlineOnly: true },
   };
   // bounding box of each outline = bounding box of a well-coloured cut-out
   for (const def of Object.values(DEFS)) {
@@ -311,7 +339,7 @@
     const mask = (g, path) => {
       sheetXf(g); g.lineJoin = 'round'; g.lineCap = 'round';
       if (path.line) { g.beginPath(); g.moveTo(...path.line[0]); for (const q of path.line.slice(1)) g.lineTo(...q); g.lineWidth = path.w + 14; g.stroke(); }
-      else { pathOf(g, path); g.fill(); g.lineWidth = 34; g.stroke(); }
+      else { pathOf(g, path.pts || path); g.fill(); g.lineWidth = path.pad ? path.pad * 2 : 34; g.stroke(); }
     };
     const base = document.createElement('canvas'); base.width = W; base.height = H;
     const bg = base.getContext('2d'); bg.drawImage(sprite, 0, 0);
@@ -322,6 +350,7 @@
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d');
       for (const path of p.paths) mask(g, path);
+      if (p.minus) { g.globalCompositeOperation = 'destination-out'; for (const path of p.minus) mask(g, path); }
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.drawImage(sprite, 0, 0);
       parts.push({ name: p.name, canvas: c, pivot: toSprite(p.pivot), behind: !!p.behind });
     }
@@ -473,12 +502,20 @@
   }
 
   /** SVG markup of a printable template. */
-  function templateSVG(type) {
+  function templateSVG(type, { outlineOnly } = {}) {
     const def = DEFS[type], b = def.bbox, pad = 70;
+    if (outlineOnly === undefined) outlineOnly = !!def.outlineOnly;
     const vb = [b.x0 - pad, b.y0 - pad, b.x1 - b.x0 + pad * 2, b.y1 - b.y0 + pad * 2];
     const d = (pts, closed) => 'M' + pts.map((p) => p.map(Math.round).join(' ')).join(' L') + (closed ? ' Z' : '');
     const ink = '#8c8c8c';
     let s = `<svg viewBox="${vb.join(' ')}" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="${ink}" stroke-linejoin="round" stroke-linecap="round">`;
+    if (outlineOnly) {
+      // every piece stroked first, then every piece filled white on top: only the outer edge of the whole animal is left
+      const solid = def.outlines.filter((o) => o.kind === 'shape' && !o.thin || o.kind === 'band');
+      for (const o of solid) s += o.kind === 'band' ? `<path d="${d(o.pts)}" stroke-width="${o.width + 8}"/>` : `<path d="${d(o.pts, true)}" stroke-width="12"/>`;
+      for (const o of solid) s += o.kind === 'band' ? `<path d="${d(o.pts)}" stroke="#fff" stroke-width="${o.width - 2}"/>` : `<path d="${d(o.pts, true)}" fill="#fff" stroke="none"/>`;
+      return s + '</svg>';
+    }
     for (const o of def.outlines) {
       if (o.kind === 'dot') s += `<circle cx="${o.at[0]}" cy="${o.at[1]}" r="${o.r}" fill="${ink}" stroke="none"/>`;
       else if (o.kind === 'band') s += `<path d="${d(o.pts)}" stroke-width="${o.width + 8}"/><path d="${d(o.pts)}" stroke="#fff" stroke-width="${o.width - 2}"/>`;
@@ -492,5 +529,15 @@
     TYPES: ['fish', 'turtle', 'crab', 'seahorse', 'jelly', 'cow', 'sheep', 'pig', 'horse', 'prince', 'princess', 'animal'],
     OCEAN: ['fish', 'turtle', 'crab', 'seahorse', 'jelly'],
     LAND: ['cow', 'sheep', 'pig', 'horse', 'prince', 'princess', 'animal'],   // 'animal' = any freehand land animal
+    // A kind can have more than one sheet design. DESIGNS names the one printed now; older sheets keep working.
+    DESIGNS: { horse: 'horse2', prince: 'prince2', princess: 'princess2' },
+    /** every printable sheet: the kinds plus their other designs */
+    get SHEETS() { return [...this.TYPES.filter((k) => DEFS[k]), ...Object.keys(DEFS).filter((k) => DEFS[k].kind)]; },
+    /** the kind a sheet belongs to (horse2 -> horse) */
+    kindOf: (sheet) => (DEFS[sheet] && DEFS[sheet].kind) || sheet,
+    /** the sheet printed now for a kind */
+    sheetFor(kind) { return this.DESIGNS[kind] || kind; },
+    /** the rig of a saved drawing: its own design, or the first design for drawings saved before designs existed */
+    rigType: (item) => (item.design && DEFS[item.design] && DEFS[item.design].kind === item.type ? item.design : item.type),
   };
 })();

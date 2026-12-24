@@ -129,7 +129,8 @@
 <script src="/sheetcheck.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-const state = { img: null, rotation: 0, flip: false, sprite: null, kind: 'fish', rig: null, note: null, override: false, cut: null, barrier: null, repaired: false };
+// design: which printed sheet of the kind the photo matched (an old horse sheet keeps the old horse); null = the current one
+const state = { img: null, rotation: 0, flip: false, sprite: null, kind: 'fish', design: null, rig: null, note: null, override: false, cut: null, barrier: null, repaired: false };
 let busy = false;
 
 const TIPS = {
@@ -150,6 +151,7 @@ const KIND_NAME = { fish: 'fish', turtle: 'turtle', crab: 'crab', seahorse: 'sea
 const SCENE_OF = (k) => (Creatures.LAND.includes(k) ? 'country' : 'ocean');
 const PLACE = { ocean: 'the aquarium', country: 'the countryside' };
 function setKind(k) {
+  if (k !== state.kind) state.design = null;
   state.kind = k;
   document.querySelectorAll('#kinds button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
   const free = k === 'fish' || k === 'animal'; // freehand drawings; everything else uses a printed sheet
@@ -201,7 +203,7 @@ $('file').addEventListener('change', async (e) => {
     // Fallback for browsers without createImageBitmap options
     state.img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); });
   }
-  state.rotation = 0; state.flip = false; state.note = null; state.override = false; state.barrier = null; state.repaired = false;
+  state.rotation = 0; state.flip = false; state.note = null; state.override = false; state.barrier = null; state.repaired = false; state.design = null;
   $('pickBox').classList.add('hidden');
   $('editor').classList.remove('hidden');
   process();
@@ -210,7 +212,7 @@ $('file').addEventListener('change', async (e) => {
 const cutOpts = () => ({ rotation: state.rotation, flip: state.flip, sensitivity: +$('sens').value, gap: +$('gap').value, keepInside: $('inside').checked });
 function useSprite(canvas) {
   state.sprite = canvas;
-  state.rig = state.kind === 'fish' || state.kind === 'animal' ? null : Creatures.buildRig(canvas, state.kind);
+  state.rig = state.kind === 'fish' || state.kind === 'animal' ? null : Creatures.buildRig(canvas, state.design || Creatures.sheetFor(state.kind));
   $('sprite').src = canvas.toDataURL();
 }
 function process() {
@@ -237,7 +239,7 @@ $('inside').addEventListener('change', process);
 $('retake').onclick = reset;
 
 function reset() {
-  state.img = null; state.sprite = null; state.note = null; state.override = false; state.cut = null; state.barrier = null; state.repaired = false; showHint(null);
+  state.img = null; state.sprite = null; state.design = null; state.note = null; state.override = false; state.cut = null; state.barrier = null; state.repaired = false; showHint(null);
   $('file').value = '';
   $('editor').classList.add('hidden');
   $('pickBox').classList.remove('hidden');
@@ -286,13 +288,18 @@ async function checkSheet() {
       const r2 = await SheetCheck.check(rp.res.canvas);
       if (token !== checkToken || sprite !== state.sprite) return;
       if (r2.best.score >= 0.8 && r2.best.kind === rp.kind) {
-        state.barrier = rp.barrier; state.cut = rp.res;
+        state.barrier = rp.barrier; state.cut = rp.res; state.design = rp.sheet;
         useSprite(rp.res.canvas);
         return checkSheet();                       // carry on with the repaired drawing
       }
     }
   }
   const mine = (r.ranked.find((x) => x.kind === kind && x.rotation === 0) || { score: 0 }).score;
+  // coloured on an older printout of this sheet: move it with that sheet's rig
+  if (strong && best.rotation === 0 && best.kind === kind && state.rig && best.sheet !== state.rig.type) {
+    state.design = best.sheet;
+    state.rig = Creatures.buildRig(state.sprite, best.sheet);
+  }
   // photo taken sideways / upside down: turn it, then check again
   if (strong && best.rotation !== 0) {
     state.rotation = (state.rotation + best.rotation) % 360;
@@ -338,7 +345,8 @@ $('send').onclick = async () => {
   status('Sending…');
   try {
     const blob = await new Promise((r) => state.sprite.toBlob(r, 'image/png'));
-    const res = await fetch(`/api/fish?type=${state.kind}&name=` + encodeURIComponent($('name').value.trim()), {
+    const design = state.rig && state.rig.type !== state.kind ? `&design=${state.rig.type}` : '';   // which sheet design it was drawn on
+    const res = await fetch(`/api/fish?type=${state.kind}${design}&name=` + encodeURIComponent($('name').value.trim()), {
       method: 'POST', headers: { 'Content-Type': 'image/png' }, body: blob,
     });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
@@ -379,7 +387,7 @@ function frame(now) {
     const walk = phase === 0 || phase === 2 ? 1 : 0, graze = phase === 1 ? Math.min(1, (cyc - 3.5) * 2, (6 - cyc) * 2) : 0;
     const feet = H * 0.9;
     ctx.fillStyle = 'rgba(30,60,20,.25)'; ctx.beginPath(); ctx.ellipse(x, feet - h * 0.02, w * 0.42, h * 0.07, 0, 0, 6.28); ctx.fill();
-    if (state.rig) Creatures.drawRig(ctx, state.rig, x, feet - h / 2, w, facing, Creatures.farmPose(state.kind, t * 6, walk, graze, t));
+    if (state.rig) Creatures.drawRig(ctx, state.rig, x, feet - h / 2, w, facing, Creatures.farmPose(state.rig.type, t * 6, walk, graze, t));
     else {
       const bob = Math.abs(Math.sin(t * 6)) * h * 0.06 * walk;
       ctx.save(); ctx.translate(x, feet - bob); ctx.rotate(Math.sin(t * 6) * 0.05 * walk + graze * 0.14 * Math.sign(facing)); ctx.scale(facing || 0.001, 1);

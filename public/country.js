@@ -189,7 +189,7 @@
   }
   const cast = Cast({
     fill: FILL, rotate: ROTATE,
-    prepare: (item, img) => (KIND[item.type] && item.type !== 'animal' ? Creatures.buildRig(img, item.type) : null),
+    prepare: (item, img) => (KIND[item.type] && item.type !== 'animal' ? Creatures.buildRig(img, Creatures.rigType(item)) : null),   // the rig of the sheet it was drawn on
     spawn: spawnAnimal,
     // walk off the edge; ridden horses sometimes gallop away
     exit: (a, side) => { if (a.state === 'rear') { a.exitAfterRear = side; return; } a.state = 'exit'; a.dir = side; a.timer = 99; a.hop = 0; a.hopV = 0; a.exitRun = RIDDEN.has(a.kind) && Math.random() < 0.5; },
@@ -301,7 +301,7 @@
     ctx.beginPath(); ctx.ellipse(a.x - Math.sign(a.facing || 1) * w * 0.2 * rearK, a.feetY - h * 0.02, w * 0.42 * (1 - a.hop / (H * 0.5)) * (1 - 0.4 * rearK), h * 0.07, 0, 0, 6.28); ctx.fill();
     const cy = a.feetY - h / 2 - a.hop;
     if (a.rig && (a.rear > 0 || a.run > 0.01)) {
-      const pose = Creatures.farmPose(a.kind, a.step, a.walk, a.graze, t, a.seed);
+      const pose = Creatures.farmPose(a.rig.type, a.step, a.walk, a.graze, t, a.seed);
       const r = a.run, k = a.rear, st = a.step;
       // gallop: front legs together, back legs together, half a stride apart
       const g = { fF: Math.sin(st) * 0.62, fN: Math.sin(st + 0.35) * 0.62, bF: Math.sin(st + 2.7) * 0.55, bN: Math.sin(st + 3.05) * 0.55 };
@@ -326,7 +326,7 @@
       Creatures.drawRig(ctx, a.rig, a.x, cy - bounce, w, a.facing, pose);
       ctx.restore();
     } else if (a.rig) {
-      Creatures.drawRig(ctx, a.rig, a.x, cy, w, a.facing, Creatures.farmPose(a.kind, a.step, a.walk, a.graze, t, a.seed));
+      Creatures.drawRig(ctx, a.rig, a.x, cy, w, a.facing, Creatures.farmPose(a.rig.type, a.step, a.walk, a.graze, t, a.seed));
     } else {
       // freehand animal: bouncy walk, leans down to "graze"
       const bob = Math.abs(Math.sin(a.step)) * h * 0.06 * a.walk;

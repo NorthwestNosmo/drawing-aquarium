@@ -42,9 +42,9 @@
     if (building) return building;
     building = (async () => {
       const out = [];
-      const kinds = Creatures.TYPES.filter((k) => Creatures.DEFS[k]);
-      for (const k of kinds) {
-        try { out.push({ kind: k, ...grid(Cutout.cutout(await svgToCanvas(Creatures.templateSVG(k)), {}).canvas) }); }
+      // every sheet design, old ones included: a horse coloured on an old printout still gets the old horse's rig
+      for (const k of Creatures.SHEETS) {
+        try { out.push({ kind: Creatures.kindOf(k), sheet: k, ...grid(Cutout.cutout(await svgToCanvas(Creatures.templateSVG(k)), {}).canvas) }); }
         catch (e) { console.warn('sheet signature failed', k, e); }
       }
       // the fish outline sheet lives in the template page
@@ -52,7 +52,7 @@
         const html = await (await fetch('/template')).text();
         const t = new DOMParser().parseFromString(html, 'text/html').querySelector('template#fish');
         const svg = t && t.innerHTML.match(/<svg[\s\S]*<\/svg>/);
-        if (svg) out.push({ kind: 'fish', ...grid(Cutout.cutout(await svgToCanvas(svg[0]), {}).canvas) });
+        if (svg) out.push({ kind: 'fish', sheet: 'fish', ...grid(Cutout.cutout(await svgToCanvas(svg[0]), {}).canvas) });
       } catch (e) { console.warn('fish signature failed', e); }
       sigs = out;
       return out;
@@ -90,14 +90,14 @@
 
   /**
    * @param canvas  the cut-out sprite
-   * @returns {Promise<{ best: {kind, score, rotation}, ranked: [...], legs: boolean }>}
+   * @returns {Promise<{ best: {kind, sheet, score, rotation}, ranked: [...], legs: boolean }>}  (sheet: which design of the kind)
    */
   async function check(canvas) {
     const list = await build();
     const ranked = [];
     for (const rotation of [0, 90, 270, 180]) {
       const d = grid(canvas, rotation);
-      for (const s of list) ranked.push({ kind: s.kind, rotation, score: score(d, s) });
+      for (const s of list) ranked.push({ kind: s.kind, sheet: s.sheet, rotation, score: score(d, s) });
     }
     ranked.sort((x, y) => y.score - x.score);
     return { best: ranked[0], ranked, legs: hasLegs(canvas) };
@@ -240,9 +240,9 @@
    * them best: its lines are drawn (on) AND the drawn lines are its lines (explained), so the
    * horse outline doesn't win on a prince sheet just because the horse is part of it, and the
    * prince outline can't add a rider to a horse.
-   * @returns {Promise<null | { res, kind, barrier, on, explained }>}
+   * @returns {Promise<null | { res, kind, sheet, barrier, on, explained }>}
    */
-  async function repair(src, opt, res, kinds = Creatures.TYPES) {
+  async function repair(src, opt, res, kinds = Creatures.SHEETS) {
     if (!res || !res.work) return null;
     lastFits = [];
     const tD = performance.now();
@@ -324,7 +324,7 @@
     const bbx = Creatures.DEFS[best.kind].bbox, cs = [[bbx.x0, bbx.y0], [bbx.x1, bbx.y0], [bbx.x0, bbx.y1], [bbx.x1, bbx.y1]].map(([x, y]) => best.fit.place(x, y));
     const box = { x0: Math.min(...cs.map((c) => c[0])), y0: Math.min(...cs.map((c) => c[1])), x1: Math.max(...cs.map((c) => c[0])), y1: Math.max(...cs.map((c) => c[1])) };
     const barrier = { mask, shape, box, w, h };
-    return { res: Cutout.cutout(src, { ...opt, barrier }), kind: best.kind, barrier, on: best.fit.on, explained: best.explained };
+    return { res: Cutout.cutout(src, { ...opt, barrier }), kind: Creatures.kindOf(best.kind), sheet: best.kind, barrier, on: best.fit.on, explained: best.explained };
   }
 
   window.SheetCheck = { check, repair, warm: build, get lastFits() { return lastFits; } };

@@ -29,6 +29,8 @@ let scene = 'ocean';
 try { const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).scene; if (SCENES.includes(s)) scene = s; } catch {}
 const LAND = ['cow', 'sheep', 'pig', 'horse', 'prince', 'princess', 'animal']; // countryside; the rest live in the ocean
 const TYPES = ['fish', 'turtle', 'crab', 'seahorse', 'jelly', 'cow', 'sheep', 'pig', 'horse', 'prince', 'princess', 'animal'];
+// later sheet designs of a kind (see Creatures.DESIGNS); a drawing without one uses the kind's first design
+const DESIGNS = { horse2: 'horse', prince2: 'prince', princess2: 'princess' };
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -142,7 +144,8 @@ const server = http.createServer(async (req, res) => {
       fs.writeFileSync(path.join(FISH_DIR, id + '.png'), body);
       const name = (url.searchParams.get('name') || '').slice(0, 40).replace(/[<>]/g, '');
       const type = TYPES.includes(url.searchParams.get('type')) ? url.searchParams.get('type') : 'fish';
-      const item = { id, name, type, src: `/fish/${id}.png`, created: Date.now() };
+      const design = url.searchParams.get('design');
+      const item = { id, name, type, ...(DESIGNS[design] === type ? { design } : {}), src: `/fish/${id}.png`, created: Date.now() };
       fish.push(item);
       saveDb();
       broadcast('fish', item);

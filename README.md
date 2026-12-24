@@ -261,6 +261,11 @@ Background sounds, from [Freesound](https://freesound.org):
 - Countryside: [Benasque Ambience](https://freesound.org/s/506958/) by emilijoan, licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
+The horse on the horse, prince and princess sheets is traced from
+[Standing Horse Outline Drawing](https://freesvg.org/standing-horse-outline-drawing) (OpenClipart,
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), public domain). Drawings coloured on
+the first, cartoon horse sheets still work and keep moving the way they always did.
+
 ## License
 
 The code is MIT: see [LICENSE](LICENSE). The sound recordings in `public/sounds` keep their own
