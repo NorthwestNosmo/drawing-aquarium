@@ -4,6 +4,12 @@ A self-hosted "draw a fish, watch it swim" installation. Kids color a fish on pa
 photographs it with a phone, the white paper is cut away automatically, and the fish swims
 onto the big screen within a second.
 
+| Ocean | Countryside |
+|---|---|
+| ![The ocean scene: hand-colored fish, jellyfish, seahorses and crabs swimming over sea grass](docs/ocean.jpg) | ![The countryside scene: hand-colored horses, a cow, a sheep, a pig, a dog and a prince and princess on horseback in a meadow](docs/countryside.jpg) |
+
+*Every creature here is a colored-in drawing sheet (simulated for these screenshots), cut out and animated.*
+
 ## Inspiration
 
 This project was inspired by teamLab's *Sketch Aquarium* in Tokyo, where children's drawings are
