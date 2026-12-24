@@ -72,7 +72,7 @@ drawings are kept in the data folder (`DATA_DIR`), so back that up and keep it w
 
    ```sh
    apt-get update && apt-get install -y git
-   git clone https://github.com/kingnosmo69/drawing-aquarium.git
+   git clone https://github.com/NorthwestNosmo/drawing-aquarium.git
    cd drawing-aquarium
    sh deploy/install-lxc.sh
    ```
@@ -88,7 +88,7 @@ Logs: `journalctl -u drawing-aquarium -f`.
 ### Option B: Docker
 
 ```sh
-git clone https://github.com/kingnosmo69/drawing-aquarium.git
+git clone https://github.com/NorthwestNosmo/drawing-aquarium.git
 cd drawing-aquarium
 # optional settings (ADMIN_TOKEN, PUBLIC_URL) are in docker-compose.yml
 docker compose up -d --build
