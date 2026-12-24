@@ -6,7 +6,9 @@ const crypto = require('crypto');
 const os = require('os');
 
 const PORT = Number(process.env.PORT) || 8080;
-const ADMIN_TOKEN = process.env.ADMIN_TOKEN || ''; // set to protect /admin deletes
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || ''; // off unless set: protects deletes on /admin and Start over
+// The address the big screen tells people to visit; by default the one the screen itself was opened with.
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
 const MAX_UPLOAD = 8 * 1024 * 1024;
 
 const ROOT = __dirname;
@@ -100,7 +102,8 @@ const server = http.createServer(async (req, res) => {
   try {
     // Pages
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return serveFile(res, path.join(PUBLIC, 'index.html'));
-    if (req.method === 'GET' && p === '/aquarium') return serveFile(res, path.join(PUBLIC, 'aquarium.html'));
+    if (req.method === 'GET' && p === '/aquarium') return serveFile(res, path.join(PUBLIC, 'aquarium.html')); // + sound
+    if (req.method === 'GET' && p === '/screen') return serveFile(res, path.join(PUBLIC, 'screen.html'));     // the scene itself
     if (req.method === 'GET' && p === '/upload') return serveFile(res, path.join(PUBLIC, 'upload.html'));
     if (req.method === 'GET' && p === '/admin') return serveFile(res, path.join(PUBLIC, 'admin.html'));
     if (req.method === 'GET' && p === '/template') return serveFile(res, path.join(PUBLIC, 'template.html'));
@@ -121,7 +124,7 @@ const server = http.createServer(async (req, res) => {
 
     // API
     if (p === '/api/fish' && req.method === 'GET') return sendJson(res, 200, fish);
-    if (p === '/api/info' && req.method === 'GET') return sendJson(res, 200, { lan: lanAddresses(), port: PORT, protected: !!ADMIN_TOKEN });
+    if (p === '/api/info' && req.method === 'GET') return sendJson(res, 200, { lan: lanAddresses(), port: PORT, protected: !!ADMIN_TOKEN, publicUrl: PUBLIC_URL });
     if (p === '/api/scene' && req.method === 'GET') return sendJson(res, 200, { scene });
     if (p === '/api/scene' && req.method === 'POST') {
       const s = JSON.parse((await readBody(req, 1000)).toString() || '{}').scene;

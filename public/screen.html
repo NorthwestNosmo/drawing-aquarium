@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aquarium</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #04223a; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  body.idle { cursor: none; }
+  #hint { position: fixed; right: 18px; bottom: 14px; font: 600 clamp(12px, 1.4vw, 20px) system-ui, sans-serif;
+          color: rgba(255,255,255,.75); text-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none; }
+  #hint b { color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint"></div>
+<script src="/fishrender.js"></script>
+<script src="/creatures.js"></script>
+<script src="/cast.js"></script>
+<script>
+// Show whichever scene is switched on from the upload page (or force one with ?scene=ocean|country).
+// Each scene script reloads this page when the scene is switched. It normally runs inside /aquarium,
+// which keeps the background sound playing across those reloads.
+(async () => {
+  const forced = new URLSearchParams(location.search).get('scene');
+  let scene = forced;
+  if (!scene) { try { scene = (await (await fetch('/api/scene')).json()).scene; } catch { scene = 'ocean'; } }
+  window.SCENE = scene === 'country' ? 'country' : 'ocean';
+  window.SCENE_FORCED = !!forced;
+  try { if (parent !== window && parent.onScene) parent.onScene(window.SCENE); } catch {}   // the outer page plays the matching sound
+  document.title = window.SCENE === 'country' ? 'Countryside' : 'Aquarium';
+  if (window.SCENE === 'country') document.body.style.background = '#8fd0ff';
+  const s = document.createElement('script');
+  s.src = window.SCENE === 'country' ? '/country.js' : '/aquarium.js';
+  document.body.appendChild(s);
+})();
+</script>
+</body>
+</html>

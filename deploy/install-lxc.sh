@@ -25,12 +25,16 @@ rm -rf "$APP/public"
 cp -r server.js package.json public "$APP/"
 chown -R aquarium:aquarium "$DATA"
 
+# Optional settings live here; nothing is switched on by default.
 if [ ! -f /etc/default/drawing-aquarium ]; then
-  token=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
-  printf 'ADMIN_TOKEN=%s\n' "$token" > /etc/default/drawing-aquarium
+  cat > /etc/default/drawing-aquarium <<'CONF'
+# Drawing Aquarium settings. Remove the # to switch one on, then:  systemctl restart drawing-aquarium
+# Require this secret to delete drawings (/admin) and to use Start over on the upload page:
+#ADMIN_TOKEN=pick-a-secret
+# The address shown on the big screen, if it should differ from the one the screen was opened with:
+#PUBLIC_URL=aquarium.example.com
+CONF
   chmod 600 /etc/default/drawing-aquarium
-  echo "Admin token (to delete drawings on /admin): $token"
-  echo "It is saved in /etc/default/drawing-aquarium."
 fi
 
 cp deploy/drawing-aquarium.service /etc/systemd/system/
@@ -43,3 +47,4 @@ echo
 echo "Drawing Aquarium is running:"
 echo "  http://${ip:-<container-ip>}:8080/aquarium   <- projector"
 echo "  http://${ip:-<container-ip>}:8080/upload     <- phones"
+echo "Optional settings (admin token, address on screen): /etc/default/drawing-aquarium"

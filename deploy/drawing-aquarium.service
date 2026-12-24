@@ -9,7 +9,6 @@ User=aquarium
 WorkingDirectory=/opt/drawing-aquarium
 Environment=PORT=8080
 Environment=DATA_DIR=/var/lib/drawing-aquarium
-# Environment=ADMIN_TOKEN=change-me
 EnvironmentFile=-/etc/default/drawing-aquarium
 ExecStart=/usr/bin/node server.js
 Restart=on-failure

@@ -4,6 +4,16 @@ A self-hosted "draw a fish, watch it swim" installation. Kids color a fish on pa
 photographs it with a phone, the white paper is cut away automatically, and the fish swims
 onto the big screen within a second.
 
+## Inspiration
+
+This project was inspired by teamLab's *Sketch Aquarium* in Tokyo, where children's drawings are
+scanned and come to life in a giant digital aquarium ([see it in this Euronews report](https://www.youtube.com/watch?v=7KUO8_gd0p4)).
+I wouldn't have made this if they hadn't made that first, so huge thanks to teamLab for the idea and the
+joy it brings. If you're ever in Tokyo, go and see the real thing.
+
+This is an independent, from-scratch project. It isn't affiliated with or endorsed by teamLab, and
+it uses none of their code, artwork or sounds.
+
 No dependencies: only [Node.js](https://nodejs.org) 18 or later.
 
 ## Run it
@@ -16,7 +26,7 @@ The console prints the addresses to use:
 
 | Page | What it's for |
 |---|---|
-| `http://<this-pc-ip>:8080/aquarium` | Live view. Open it on the projector/TV PC and press **F** (or double-click) for fullscreen. Tap/click the water to scatter the fish. |
+| `http://<this-pc-ip>:8080/aquarium` | Live view. Open it on the projector/TV PC and press **F** (or double-click) for fullscreen. Tap/click the water to scatter the fish. Click once (or press any key) to turn on the background sound; **M** mutes it. |
 | `http://<this-pc-ip>:8080/upload` | Open it on a phone or tablet on the same Wi-Fi. Take a photo of the drawing, check the swimming preview, then release it. **Start over** at the bottom clears the drawings from the ocean, the countryside or both (tap twice to confirm), for example before a new class. |
 | `/template` | Printable coloring sheets (landscape): fish, turtle, crab, seahorse, jellyfish, cow, sheep, pig, horse, prince, princess, and a blank "any animal" sheet. Ready-made PDFs of all of them are in the `Coloring Pages` folder. |
 | `/admin` | Remove drawings (moderation). |
@@ -28,8 +38,10 @@ On Windows, allow Node through the firewall the first time it starts (Private ne
 Environment variables:
 
 - `PORT=8080`: port to listen on
-- `ADMIN_TOKEN=secret`: require this token to delete drawings on `/admin` and to use **Start over** on the upload page
+- `ADMIN_TOKEN=secret`: off by default. Set it to require this token to delete drawings on `/admin` and to use **Start over** on the upload page
 - `DATA_DIR=/path`: where drawings and settings are kept (default `data/` next to `server.js`)
+- `PUBLIC_URL=aquarium.example.com`: the address the big screen shows for uploading. Normally not needed:
+  the screen shows the address it was opened with (see *The address on the screen* below)
 
 ```powershell
 $env:ADMIN_TOKEN = "secret"; node server.js
@@ -42,7 +54,8 @@ Aquarium URL parameters, e.g. `/aquarium?ambient=6&jelly=4&fill=15&rotate=30&siz
 - `fill`: how many drawings to keep on screen (default 12 in the ocean, 9 in the countryside)
 - `rotate`: seconds between swaps, when one drawing leaves and another comes in (default 25)
 - `size`: scale every fish
-- `hint=0`: hide the "Add your fish" address in the corner
+- `hint=0`: hide the "Add your drawing" address in the corner
+- `sound=0`: no background sound; `volume=0.3`: quieter (0 to 1, default 0.6)
 - `scene=ocean` or `scene=country`: lock this screen to one scene, ignoring the switch on the upload page
 - `butterflies`: number of butterflies in the countryside (default 4)
 
@@ -65,8 +78,9 @@ drawings are kept in the data folder (`DATA_DIR`), so back that up and keep it w
    ```
 
    This installs Node.js, copies the app to `/opt/drawing-aquarium`, keeps drawings in
-   `/var/lib/drawing-aquarium`, and runs it as a service that starts on boot. It prints the addresses
-   and a random admin token (saved in `/etc/default/drawing-aquarium`).
+   `/var/lib/drawing-aquarium`, and runs it as a service that starts on boot. It prints the addresses.
+   Optional settings (an admin token, the address shown on screen) go in `/etc/default/drawing-aquarium`;
+   none are on by default.
 3. To update later: `cd drawing-aquarium && git pull && sh deploy/install-lxc.sh`. Drawings are kept.
 
 Logs: `journalctl -u drawing-aquarium -f`.
@@ -76,7 +90,7 @@ Logs: `journalctl -u drawing-aquarium -f`.
 ```sh
 git clone https://github.com/kingnosmo69/drawing-aquarium.git
 cd drawing-aquarium
-# edit ADMIN_TOKEN in docker-compose.yml first
+# optional settings (ADMIN_TOKEN, PUBLIC_URL) are in docker-compose.yml
 docker compose up -d --build
 ```
 
@@ -90,6 +104,31 @@ Drawings are kept in `./data` next to `docker-compose.yml`. Update with `git pul
   scene and (unless `ADMIN_TOKEN` is set) clear the screen, so don't expose it to the open internet without a login in front of it (for example a reverse
   proxy with a password).
 - Screens reload themselves when the server is updated, so a projector can be left running.
+
+### The address on the screen
+
+The big screen's corner says where to upload, for example *Add your drawing: aquarium.example.com/upload*.
+It uses whatever address the screen itself was opened with, so it is right automatically:
+
+- opened as `http://192.168.1.50:8080/aquarium`, it shows `192.168.1.50:8080/upload`
+- opened through a domain such as `https://aquarium.example.com/aquarium`, it shows `aquarium.example.com/upload`
+  (no port, because the standard one is used)
+- opened on the server itself as `localhost`, which phones can't reach, it shows the server's network address instead
+
+Set `PUBLIC_URL` only if the screen is opened one way but people should be told another, for example the
+projector uses the IP address but the poster says the domain name.
+
+## Background sound
+
+The big screen plays a soft ambience that fades over when the scene is switched: a slow underwater hum
+with drifting water and little bubble clusters in the ocean, and a light breeze with rustling grass and
+the occasional bird song in the countryside. It is generated live in the browser (`public/ambience.js`),
+so there are no audio files and it never repeats exactly.
+
+Browsers only allow sound after someone has clicked or pressed a key on the page, so the screen shows
+*Click or press any key for sound* for a few seconds; one click on the projector PC is enough, and it keeps
+playing through scene switches. On a kiosk that should start with sound by itself, launch Chrome with
+`--autoplay-policy=no-user-gesture-required`. Use `?sound=0` to turn it off or `?volume=0.3` to make it quieter.
 
 ## Scenes
 
@@ -202,7 +241,10 @@ flash; that can't be recovered.
 - `public/fishrender.js` animates swimming by drawing the sprite in vertical slices that follow a
   traveling sine wave, strongest at the tail.
 
-Back up or clear the `data/` folder to keep or reset the aquarium.
+- `/aquarium` is a small outer page that plays the sound and holds the scene (`/screen`) in a frame, so
+  switching scenes reloads only the frame and the sound carries on.
+
+Back up the `data/` folder to keep the drawings; **Start over** on the upload page clears them.
 
 ## License
 

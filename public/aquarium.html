@@ -6,33 +6,44 @@
 <title>Aquarium</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #04223a; }
-  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
-  body.idle { cursor: none; }
-  #hint { position: fixed; right: 18px; bottom: 14px; font: 600 clamp(12px, 1.4vw, 20px) system-ui, sans-serif;
-          color: rgba(255,255,255,.75); text-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none; }
-  #hint b { color: #fff; }
+  iframe { display: block; width: 100vw; height: 100vh; border: 0; }
+  #sound { position: fixed; left: 16px; bottom: 14px; font: 600 clamp(12px, 1.3vw, 18px) system-ui, sans-serif;
+           color: rgba(255,255,255,.8); text-shadow: 0 1px 4px rgba(0,0,0,.7); pointer-events: none;
+           transition: opacity 1.5s; }
+  #sound.gone { opacity: 0; }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div id="hint"></div>
-<script src="/fishrender.js"></script>
-<script src="/creatures.js"></script>
-<script src="/cast.js"></script>
+<!-- The scene runs in this frame and reloads itself when the scene is switched; this outer page stays put,
+     so the background sound keeps playing and simply fades from one scene's sound to the other. -->
+<iframe id="scene" allow="fullscreen; autoplay" title="Live drawings"></iframe>
+<div id="sound" class="gone"></div>
+<script src="/ambience.js"></script>
 <script>
-// Show whichever scene is switched on from the upload page (or force one with ?scene=ocean|country).
-// Each scene script reloads this page when the scene is switched.
-(async () => {
-  const forced = new URLSearchParams(location.search).get('scene');
-  let scene = forced;
-  if (!scene) { try { scene = (await (await fetch('/api/scene')).json()).scene; } catch { scene = 'ocean'; } }
-  window.SCENE = scene === 'country' ? 'country' : 'ocean';
-  window.SCENE_FORCED = !!forced;
-  document.title = window.SCENE === 'country' ? 'Countryside' : 'Aquarium';
-  if (window.SCENE === 'country') document.body.style.background = '#8fd0ff';
-  const s = document.createElement('script');
-  s.src = window.SCENE === 'country' ? '/country.js' : '/aquarium.js';
-  document.body.appendChild(s);
+(() => {
+  const params = new URLSearchParams(location.search);
+  const frame = document.getElementById('scene'), note = document.getElementById('sound');
+  frame.src = '/screen' + location.search;
+
+  const soundOn = params.get('sound') !== '0';
+  const vol = Math.min(1, Math.max(0, Number(params.get('volume') ?? 0.6) || 0));
+  let noteT;
+  const say = (text, ms = 2500) => { note.textContent = text; note.classList.remove('gone'); clearTimeout(noteT); noteT = setTimeout(() => note.classList.add('gone'), ms); };
+
+  window.onScene = (s) => {
+    document.title = s === 'country' ? 'Countryside' : 'Aquarium';
+    if (soundOn) Ambience.setScene(s);
+  };
+  if (!soundOn) return;
+  Ambience.init({ volume: vol });
+
+  // Sound may only start after a click, tap or key press. Listen on this page and inside the frame.
+  const kick = () => { if (Ambience.start()) setTimeout(() => Ambience.running && say('🔊 Sound on (press M to mute)'), 400); };
+  const key = (e) => { if (e.key === 'm' || e.key === 'M') { if (!Ambience.running) return kick(); say(Ambience.toggleMute() ? '🔇 Sound off (press M)' : '🔊 Sound on'); } else kick(); };
+  const watch = (w) => { w.addEventListener('pointerdown', kick); w.addEventListener('keydown', key); };
+  watch(window);
+  frame.addEventListener('load', () => { try { watch(frame.contentWindow); frame.contentWindow.focus(); } catch {} });
+  setTimeout(() => { if (!Ambience.running) say('🔈 Click or press any key for sound', 10000); }, 1500);
 })();
 </script>
 </body>

@@ -375,7 +375,7 @@
   });
   addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') toggleFs(); });
   cv.addEventListener('dblclick', toggleFs);
-  function toggleFs() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
+  function toggleFs() { const d = top.document; d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen().catch(() => {}); } // the whole window, sound page included
   let idleT;
   addEventListener('pointermove', () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2500); });
   addEventListener('resize', resize);
@@ -391,14 +391,15 @@
   es.addEventListener('remove', (e) => cast.remove(JSON.parse(e.data).id));
   es.addEventListener('scene', (e) => { if (!window.SCENE_FORCED && JSON.parse(e.data) !== 'country') location.reload(); });
   let codeVer = null;
-  es.addEventListener('version', (e) => { const v = JSON.parse(e.data); if (codeVer && v !== codeVer) location.reload(); codeVer = v; });
+  es.addEventListener('version', (e) => { const v = JSON.parse(e.data); if (codeVer && v !== codeVer) top.location.reload(); codeVer = v; });
 
   if (params.get('hint') !== '0') {
     fetch('/api/info').then((r) => r.json()).then((info) => {
       const local = ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
-      const host = local && info.lan[0] ? `${info.lan[0]}:${location.port || 80}` : location.host;
+      // opened on the server itself (localhost): show its network address instead, which phones can reach
+      const host = info.publicUrl || (local && info.lan[0] ? `${info.lan[0]}:${location.port || 80}` : location.host);
       const el = document.getElementById('hint');
-      el.innerHTML = `Add your drawing: <b>${host}/upload</b>`;
+      const b = document.createElement('b'); b.textContent = `${host}/upload`; el.replaceChildren('Add your drawing: ', b);
       el.style.color = 'rgba(255,255,255,.9)'; el.style.textShadow = '0 1px 4px rgba(0,40,0,.8)';
     }).catch(() => {});
   }

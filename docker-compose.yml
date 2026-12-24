@@ -5,8 +5,10 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080"
-    environment:
-      # Pick your own secret: it protects deleting drawings on /admin.
-      ADMIN_TOKEN: "change-me"
+    # environment:
+    #   # Optional: require this secret to delete drawings (/admin) and to use Start over.
+    #   ADMIN_TOKEN: "pick-a-secret"
+    #   # Optional: the address shown on the big screen, e.g. "aquarium.example.com"
+    #   PUBLIC_URL: ""
     volumes:
       - ./data:/data
