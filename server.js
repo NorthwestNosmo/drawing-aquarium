@@ -33,7 +33,7 @@ const TYPES = ['fish', 'turtle', 'crab', 'seahorse', 'jelly', 'cow', 'sheep', 'p
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml',
-  '.json': 'application/json', '.ico': 'image/x-icon',
+  '.json': 'application/json', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg',
 };
 
 // ---- Server-Sent Events: push new / deleted fish to every open aquarium ----

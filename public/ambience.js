@@ -1,141 +1,70 @@
-// Soft background sound for the big screen, made on the fly with the Web Audio API (no audio files).
-//   ocean:       a low, slowly swelling underwater hum, drifting water and the odd cluster of bubbles
-//   countryside: a light breeze in the grass, rustling leaves and birds singing now and then
+// Soft background sound for the big screen: a looping recording per scene, crossfaded when the scene
+// changes. The recordings are in public/sounds (credits in the README):
+//   ocean.mp3    "Underwater Ambience" by Tim_Verberne, CC0            https://freesound.org/s/482167/
+//   country.mp3  "Benasque Ambience" by emilijoan, CC BY 4.0           https://freesound.org/s/506958/
+// Each recording is turned into a seamless loop when it loads: its last few seconds are blended into its
+// first few, so there is no jump or gap where it starts over. Both are evened out to the same loudness.
 // Browsers only allow sound after someone clicks or presses a key on the page, so start() waits for that.
 window.Ambience = (() => {
-  let ctx = null, master = null, reverb = null, muted = false, volume = 0.6;
-  let scene = null, started = false, timers = [];
-  const buses = {};
-  const rand = (a, b) => a + Math.random() * (b - a);
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const FILES = { ocean: '/sounds/ocean.mp3', country: '/sounds/country.mp3' };
+  const XFADE = 4;         // seconds blended at the loop point
+  const LOUDNESS = 0.12;   // target RMS of each recording before the master volume
+  const MIX = { ocean: 1, country: 0.25 };   // per-scene adjustment on top of that
+  let ctx = null, master = null, muted = false, volume = 0.6, scene = null, started = false;
+  const buses = {}, loading = {}, playing = {};
 
-  // ---- building blocks
-  function noiseBuffer(kind, seconds = 6) {
-    const n = Math.floor(ctx.sampleRate * seconds), buf = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch);
-      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, last = 0;
+  function makeLoop(buf) {
+    const x = Math.min(Math.floor(XFADE * buf.sampleRate), Math.floor(buf.length / 3)), n = buf.length - x;
+    const out = ctx.createBuffer(buf.numberOfChannels, n, buf.sampleRate);
+    let sq = 0, peak = 0;
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const src = buf.getChannelData(ch), dst = out.getChannelData(ch);
       for (let i = 0; i < n; i++) {
-        const w = Math.random() * 2 - 1;
-        if (kind === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
-        else { // pink (Paul Kellet's filter)
-          b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852;
-          b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
-          d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
-        }
+        let v = src[i];
+        if (i < x) { const k = i / x; v = src[i] * Math.sin(k * Math.PI / 2) + src[n + i] * Math.cos(k * Math.PI / 2); } // equal-power blend
+        dst[i] = v; sq += v * v; if (Math.abs(v) > peak) peak = Math.abs(v);
       }
-      // fade the ends into each other so the loop has no click
-      const f = Math.floor(ctx.sampleRate * 0.05);
-      for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * k + d[n - f + i] * (1 - k); }
     }
-    return buf;
+    const rms = Math.sqrt(sq / (n * buf.numberOfChannels)) || 1;
+    return { buffer: out, level: Math.min(LOUDNESS / rms, 0.95 / (peak || 1)) };
   }
-  function loop(buf) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.loopEnd = buf.duration - 0.05; s.start(0, rand(0, 3)); return s; }
-  function filter(type, freq, q = 0.7) { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; return f; }
-  function gain(v) { const g = ctx.createGain(); g.gain.value = v; return g; }
-  // slowly wobble an AudioParam: value = centre ± depth, at hz
-  function lfo(param, hz, depth) { const o = ctx.createOscillator(); o.frequency.value = hz; const g = gain(depth); o.connect(g).connect(param); o.start(0); }
-  function impulse(seconds) {
-    const n = Math.floor(ctx.sampleRate * seconds), buf = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
-    return buf;
+  function load(s) {
+    if (!loading[s]) loading[s] = fetch(FILES[s]).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then((ab) => ctx.decodeAudioData(ab)).then(makeLoop)
+      .catch((e) => { console.warn('ambience: could not load', FILES[s], e); delete loading[s]; return null; });
+    return loading[s];
   }
-  function later(fn, ms) { const t = setTimeout(fn, ms); timers.push(t); }
-  function out(node, bus, pan, wet) {        // to the speakers, with a little stereo placement and echo
-    const p = ctx.createStereoPanner(); p.pan.value = pan;
-    node.connect(p); p.connect(bus);
-    const w = gain(wet); p.connect(w); w.connect(reverb);
-  }
-
-  // ---- ocean
-  function buildOcean(bus) {
-    const brown = noiseBuffer('brown'), pink = noiseBuffer('pink');
-    const deep = gain(0.55); lfo(deep.gain, 0.06, 0.2);                     // slow swell
-    loop(brown).connect(filter('lowpass', 320)).connect(deep).connect(bus);
-    const drift = filter('bandpass', 450, 0.8); lfo(drift.frequency, 0.035, 200);
-    const driftG = gain(0.1); lfo(driftG.gain, 0.09, 0.05);
-    loop(pink).connect(drift).connect(driftG).connect(bus);
-  }
-  function bubbles() {
-    if (scene !== 'ocean') return;
-    const n = Math.floor(rand(1, 6)), pan = rand(-0.7, 0.7), bus = buses.ocean;
-    let t = ctx.currentTime + 0.05;
-    for (let i = 0; i < n; i++) {
-      const o = ctx.createOscillator(), g = gain(0), f0 = rand(320, 900), d = rand(0.03, 0.08), peak = rand(0.025, 0.07);
-      o.type = 'sine';
-      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * rand(1.8, 3), t + d);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.06);
-      o.connect(g); out(g.connect(filter('lowpass', 2200)), bus, pan + rand(-0.1, 0.1), 0.5);
-      o.start(t); o.stop(t + d + 0.1);
-      t += rand(0.06, 0.3);
-    }
-    later(bubbles, rand(1800, 6500));
+  async function play(s) {
+    if (playing[s]) return;
+    playing[s] = true;
+    const snd = await load(s);
+    if (!snd) { playing[s] = false; return; }
+    const src = ctx.createBufferSource(); src.buffer = snd.buffer; src.loop = true;
+    const lvl = ctx.createGain(); lvl.gain.value = snd.level * MIX[s];
+    src.connect(lvl).connect(buses[s]);
+    src.start(0, Math.random() * snd.buffer.duration);   // start somewhere different each time
   }
 
-  // ---- countryside
-  function buildMeadow(bus) {
-    const pink = noiseBuffer('pink');
-    const wind = gain(0.3); lfo(wind.gain, 0.05, 0.14); lfo(wind.gain, 0.13, 0.07);   // gusts
-    const windF = filter('bandpass', 650, 0.4); lfo(windF.frequency, 0.04, 250);
-    loop(pink).connect(windF).connect(wind).connect(bus);
-    const leaves = gain(0.03); lfo(leaves.gain, 0.11, 0.022);
-    loop(noiseBuffer('pink')).connect(filter('highpass', 3500)).connect(leaves).connect(bus);
-  }
-  // one bird note: a short sine sweep with a soft start and a little flutter
-  function note(t, f0, f1, d, peak, pan, flutter) {
-    const o = ctx.createOscillator(), g = gain(0);
-    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d);
-    if (flutter) { const v = ctx.createOscillator(), vg = gain(flutter); v.frequency.value = rand(22, 38); v.connect(vg).connect(o.frequency); v.start(t); v.stop(t + d + 0.05); }
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + Math.min(0.02, d / 3));
-    g.gain.setValueAtTime(peak, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.03);
-    o.connect(g); out(g.connect(filter('lowpass', 6500)), buses.country, pan, 0.35);
-    o.start(t); o.stop(t + d + 0.06);
-  }
-  const SONGS = {
-    warble(t, pan, peak) {                     // a quick, wandering little tune
-      const n = Math.floor(rand(4, 9)); let f = rand(2800, 3800);
-      for (let i = 0; i < n; i++) { const d = rand(0.06, 0.12), f1 = f * rand(0.92, 1.15); note(t, f, f1, d, peak, pan, rand(60, 160)); t += d + rand(0.03, 0.07); f = Math.min(4800, Math.max(2400, f1 * rand(0.9, 1.12))); }
-    },
-    whistle(t, pan, peak) {                    // a clear "tee-yoo"
-      const f = rand(2100, 2700);
-      note(t, f, f * 1.3, 0.22, peak, pan, 0); note(t + 0.3, f * 1.3, f * 0.95, 0.32, peak, pan, 0);
-      if (Math.random() < 0.5) note(t + 0.75, f, f * 1.3, 0.22, peak * 0.9, pan, 0);
-    },
-    chirps(t, pan, peak) {                     // a few bright chirps
-      const n = Math.floor(rand(2, 5)), f = rand(4200, 5200);
-      for (let i = 0; i < n; i++) { note(t, f, f * 0.6, 0.05, peak, pan, 0); t += rand(0.09, 0.14); }
-    },
-  };
-  function bird() {
-    if (scene !== 'country') return;
-    const pan = rand(-0.8, 0.8), peak = rand(0.025, 0.055), song = pick(Object.keys(SONGS));
-    SONGS[song](ctx.currentTime + 0.05, pan, peak);
-    if (Math.random() < 0.35) later(() => scene === 'country' && SONGS[song](ctx.currentTime + 0.05, pan, peak * 0.9), rand(1200, 2200)); // sings again
-    later(bird, rand(2500, 9000));
-  }
-
-  // ---- control
   function ensure() {
     if (ctx) return;
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    master = gain(0); master.connect(ctx.destination);
-    reverb = ctx.createConvolver(); reverb.buffer = impulse(2.8);
-    const rv = gain(0.5); reverb.connect(rv).connect(master);
-    buses.ocean = gain(0); buses.ocean.connect(master); buildOcean(buses.ocean);
-    buses.country = gain(0); buses.country.connect(master); buildMeadow(buses.country);
+    master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    for (const s of Object.keys(FILES)) { buses[s] = ctx.createGain(); buses[s].gain.value = 0; buses[s].connect(master); }
   }
-  function apply(fade = 2) {
+  function ramp(param, to, secs) { const t = ctx.currentTime; param.cancelScheduledValues(t); param.setValueAtTime(param.value, t); param.linearRampToValueAtTime(to, t + secs); }
+  function apply(fade = 2.5) {
     if (!ctx) return;
-    const t = ctx.currentTime;
-    for (const k of Object.keys(buses)) { const p = buses[k].gain; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(k === scene ? 1 : 0, t + fade); }
-    const m = master.gain; m.cancelScheduledValues(t); m.setValueAtTime(m.value, t); m.linearRampToValueAtTime(muted ? 0 : volume, t + (started ? 0.6 : 3));
+    for (const s of Object.keys(buses)) ramp(buses[s].gain, s === scene ? 1 : 0, fade);
+    ramp(master.gain, muted ? 0 : volume, started ? 0.6 : 3);
   }
   function setScene(s) {
-    if (s === scene) return;
-    scene = s; timers.forEach(clearTimeout); timers = [];
+    if (!FILES[s] || s === scene) return;
+    scene = s;
+    if (!ctx) return;
+    load(s);                                    // fetch early, even before sound is allowed
     if (!started) return;
-    apply();
-    if (s === 'ocean') later(bubbles, 2500); else later(bird, 1500);
+    play(s); apply();
+    for (const o of Object.keys(FILES)) if (o !== s) load(o);   // have the other one ready for a switch
   }
   // call from a click or key press: browsers block sound until then
   function start() {
@@ -143,15 +72,16 @@ window.Ambience = (() => {
     try { ensure(); ctx.resume(); } catch { return false; }
     if (ctx.state !== 'running') { ctx.resume().then(() => start()); return false; }
     started = true;
-    const s = scene; scene = null; apply(0.1); setScene(s);
+    const s = scene; scene = null; setScene(s); apply(0.1);
     return true;
   }
-  function tryAutostart() {                  // works when the browser allows sound without a click (e.g. kiosk mode)
-    try { ensure(); } catch { return; }
-    ctx.resume().then(() => { if (ctx.state === 'running') start(); }).catch(() => {});
-  }
   return {
-    init(o = {}) { volume = o.volume ?? volume; tryAutostart(); },
+    init(o = {}) {
+      volume = o.volume ?? volume;
+      try { ensure(); } catch { return; }
+      if (scene) load(scene);
+      ctx.resume().then(() => { if (ctx.state === 'running') start(); }).catch(() => {}); // kiosk mode: no click needed
+    },
     setScene, start,
     toggleMute() { muted = !muted; apply(); return muted; },
     get running() { return started && ctx && ctx.state === 'running'; },

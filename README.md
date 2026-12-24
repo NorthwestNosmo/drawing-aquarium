@@ -120,10 +120,11 @@ projector uses the IP address but the poster says the domain name.
 
 ## Background sound
 
-The big screen plays a soft ambience that fades over when the scene is switched: a slow underwater hum
-with drifting water and little bubble clusters in the ocean, and a light breeze with rustling grass and
-the occasional bird song in the countryside. It is generated live in the browser (`public/ambience.js`),
-so there are no audio files and it never repeats exactly.
+The big screen plays a looping ambience recording for each scene, an underwater recording in the ocean
+and a mountain meadow in the countryside, and fades from one to the other when the scene is switched.
+The recordings are in `public/sounds` (see *Credits*). `public/ambience.js` blends the end of each
+recording into its start when it loads, so the loop has no gap or jump, and evens out their loudness.
+To use your own, replace `public/sounds/ocean.mp3` or `country.mp3` (any length; a minute or more sounds best).
 
 Browsers only allow sound after someone has clicked or pressed a key on the page, so the screen shows
 *Click or press any key for sound* for a few seconds; one click on the projector PC is enough, and it keeps
@@ -246,6 +247,15 @@ flash; that can't be recovered.
 
 Back up the `data/` folder to keep the drawings; **Start over** on the upload page clears them.
 
+## Credits
+
+Background sounds, from [Freesound](https://freesound.org):
+
+- Ocean: [Underwater Ambience](https://freesound.org/s/482167/) by Tim_Verberne, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain)
+- Countryside: [Benasque Ambience](https://freesound.org/s/506958/) by emilijoan, licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 ## License
 
-MIT: see [LICENSE](LICENSE).
+The code is MIT: see [LICENSE](LICENSE). The sound recordings in `public/sounds` keep their own
+licenses, listed under *Credits*.

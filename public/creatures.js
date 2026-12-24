@@ -334,7 +334,7 @@
     const sw = sweepSlivers(base, parts, W, H,
       (g) => { for (const p of def.parts) for (const keep of p.keep || []) { sheetXf(g); pathOf(g, keep); g.fill(); } },
       def.still && ((g) => { for (const st of def.still) { sheetXf(g); pathOf(g, st); g.fill(); } }));
-    return { type, base: sw.base, parts, swept: sw.moved, width: W, height: H, squashPivot: def.squashPivot ? toSprite(def.squashPivot) : null };
+    return { type, base: sw.base.canvas, baseX: sw.base.x, baseY: sw.base.y, parts, swept: sw.moved, width: W, height: H, squashPivot: def.squashPivot ? toSprite(def.squashPivot) : null };
   }
 
   // A drawing never lines up with the sheet perfectly, so a moving part's cut can miss a thin strip
@@ -389,7 +389,19 @@
     }
     const R = Math.max(5, Math.round(Math.max(W, H) * 0.02));
     let moved = 0;
-    const fresh = (data) => { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(data, 0, 0); return c; };
+    // Each piece is cropped to the pixels it has (a leg is a small fraction of the whole animal) and
+    // remembers where it sits: the screen draws every piece of every animal each frame, and without a
+    // graphics card doing the work, drawing whole-animal-sized, mostly empty pictures is what slows it down.
+    const fresh = (data) => {
+      const a = data.data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let y = 0, i = 3; y < H; y++) for (let x = 0; x < W; x++, i += 4) if (a[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const c = document.createElement('canvas');
+      if (x1 < 0) { c.width = c.height = 1; return { canvas: c, x: 0, y: 0 }; }
+      x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(W - 1, x1 + 2); y1 = Math.min(H - 1, y1 + 2);   // a clear margin, so scaled edges blend as before
+      c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
+      c.getContext('2d').putImageData(data, -x0, -y0, x0, y0, c.width, c.height);
+      return { canvas: c, x: x0, y: y0 };
+    };
     for (const p of parts) {
       const pd = p.canvas.getContext('2d').getImageData(0, 0, W, H);
       const M = new Uint8Array(N); for (let i = 0; i < N; i++) M[i] = pd.data[i * 4 + 3] > 40 ? 1 : 0;
@@ -400,9 +412,9 @@
         for (let c = 0; c < 4; c++) pd.data[q + c] = bd.data[q + c];
         bd.data[q + 3] = 0; cand[i] = 0; n++;
       }
-      p.canvas = fresh(pd); moved += n;
+      const f = fresh(pd); p.canvas = f.canvas; p.ox = f.x; p.oy = f.y; moved += n;
     }
-    return { base: fresh(bd), moved };
+    return { base: fresh(bd), moved };   // base: { canvas, x, y }
   }
 
   /** squash: optional [sx, sy] applied around the rig's squashPivot (jellyfish bell pulse). */
@@ -417,10 +429,10 @@
     }
     const part = (p) => {
       ctx.save(); ctx.translate(...p.pivot); ctx.rotate(angles[p.name] || 0); ctx.translate(-p.pivot[0], -p.pivot[1]);
-      ctx.drawImage(p.canvas, 0, 0); ctx.restore();
+      ctx.drawImage(p.canvas, p.ox || 0, p.oy || 0); ctx.restore();
     };
     for (const p of rig.parts) if (p.behind) part(p);
-    ctx.drawImage(rig.base, 0, 0);
+    ctx.drawImage(rig.base, rig.baseX || 0, rig.baseY || 0);
     for (const p of rig.parts) if (!p.behind) part(p);
     ctx.restore();
   }
