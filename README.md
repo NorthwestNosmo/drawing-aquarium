@@ -261,10 +261,20 @@ Background sounds, from [Freesound](https://freesound.org):
 - Countryside: [Benasque Ambience](https://freesound.org/s/506958/) by emilijoan, licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-The horse on the horse, prince and princess sheets is traced from
-[Standing Horse Outline Drawing](https://freesvg.org/standing-horse-outline-drawing) (OpenClipart,
-[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), public domain). Drawings coloured on
-the first, cartoon horse sheets still work and keep moving the way they always did.
+The animal outlines on the drawing sheets are traced from these OpenClipart drawings, via
+[FreeSVG](https://freesvg.org), all [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain):
+
+- Horse (horse, prince and princess sheets): [Standing Horse Outline Drawing](https://freesvg.org/standing-horse-outline-drawing)
+- Cow: [Large cow outline silhouette vector clip art](https://freesvg.org/large-cow-outline-silhouette-vector-clip-art)
+- Sheep: [Detailed Sheep Silhouette](https://freesvg.org/detailed-sheep-silhouette)
+- Pig: [Black Pig Silhouette Side View](https://freesvg.org/1548546245)
+- Fish: [Trout fish silhouette vector image](https://freesvg.org/trout-fish-silhouette-vector-image)
+- Turtle: [Sea Turtle Swimming With Orange Shell](https://freesvg.org/sea-turtle-swimming-with-orange-shell)
+- Crab: [Crab](https://freesvg.org/crab-1643925970)
+- Seahorse: [Sea horse (#5)](https://freesvg.org/sea-horse-5)
+- Jellyfish (the bell; the tendrils are drawn): [Jellyfish Silhouette](https://freesvg.org/jellyfish-silhouette)
+
+Drawings coloured on the first, cartoon sheets still work and keep moving the way they always did.
 
 ## License
 

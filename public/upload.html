@@ -203,7 +203,7 @@ $('file').addEventListener('change', async (e) => {
     // Fallback for browsers without createImageBitmap options
     state.img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); });
   }
-  state.rotation = 0; state.flip = false; state.note = null; state.override = false; state.barrier = null; state.repaired = false; state.design = null;
+  state.rotation = 0; state.flip = false; state.note = null; state.override = false; state.barrier = null; state.repaired = false; state.locked = false; state.design = null;
   $('pickBox').classList.add('hidden');
   $('editor').classList.remove('hidden');
   process();
@@ -233,13 +233,13 @@ function process() {
 }
 
 $('flip').onclick = () => { state.flip = !state.flip; process(); };
-$('rotate').onclick = () => { state.rotation = (state.rotation + 90) % 360; state.barrier = null; process(); };
+$('rotate').onclick = () => { state.rotation = (state.rotation + 90) % 360; state.barrier = null; state.locked = false; process(); };
 ['sens', 'gap'].forEach((id) => $(id).addEventListener('change', process));
 $('inside').addEventListener('change', process);
 $('retake').onclick = reset;
 
 function reset() {
-  state.img = null; state.sprite = null; state.design = null; state.note = null; state.override = false; state.cut = null; state.barrier = null; state.repaired = false; showHint(null);
+  state.img = null; state.sprite = null; state.design = null; state.locked = false; state.note = null; state.override = false; state.cut = null; state.barrier = null; state.repaired = false; showHint(null);
   $('file').value = '';
   $('editor').classList.add('hidden');
   $('pickBox').classList.remove('hidden');
@@ -250,6 +250,7 @@ function reset() {
 // switches the animal (with an undo); weaker signs only make a suggestion. Never blocks sending.
 const EMOJI = { fish: '🐟', turtle: '🐢', crab: '🦀', seahorse: '🐴', jelly: '🪼', cow: '🐄', sheep: '🐑', pig: '🐖', horse: '🐎', prince: '🤴', princess: '👸', animal: '🐾' };
 const FREE = (k) => k === 'fish' || k === 'animal';
+const LOCK_ON = 0.55;   // share of the sheet's outline that must sit on a drawn line before we cut with it
 let checkToken = 0;
 function showHint(h) {
   const el = $('hint');
@@ -283,7 +284,7 @@ async function checkSheet() {
     let rp = null;
     try { rp = await SheetCheck.repair(state.img, cutOpts(), state.cut); } catch (e) { console.warn(e); }
     status('');
-    if (token !== checkToken || sprite !== state.sprite) return;
+    if (token !== checkToken || sprite !== state.sprite) { state.repaired = false; return; }   // a newer check takes over: let it try
     if (rp) {
       const r2 = await SheetCheck.check(rp.res.canvas);
       if (token !== checkToken || sprite !== state.sprite) return;
@@ -318,6 +319,23 @@ async function checkSheet() {
     };
     setKind(to);
     return;
+  }
+  // A printed sheet we recognise: line its outline up with the photo and cut the drawing out with
+  // the sheet's own shape. Colouring over the line is trimmed, paper left white inside stays, and
+  // every drawing of the sheet maps onto the animation the same way. Once per photo.
+  if (strong && best.rotation === 0 && best.kind === kind && !FREE(kind) && !state.barrier && !state.locked) {
+    state.locked = true;
+    status('Lining up the sheet…');
+    await new Promise((res) => setTimeout(res, 20));
+    let rp = null;
+    try { rp = await SheetCheck.repair(state.img, cutOpts(), state.cut, [best.sheet]); } catch (e) { console.warn(e); }
+    status('');
+    if (token !== checkToken || sprite !== state.sprite) { state.locked = false; return; }
+    if (rp && rp.on >= LOCK_ON) {
+      state.barrier = rp.barrier; state.cut = rp.res; state.design = rp.sheet;
+      useSprite(rp.res.canvas);
+      return checkSheet();
+    }
   }
   let h = state.note;
   if (!h && !strong) {

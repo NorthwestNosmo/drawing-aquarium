@@ -146,7 +146,7 @@
   }
   const cast = Cast({
     fill: FILL, rotate: ROTATE,
-    prepare: (item, img) => (item.type && item.type !== 'fish' ? Creatures.buildRig(img, item.type) : null),
+    prepare: (item, img) => (item.type && item.type !== 'fish' ? Creatures.buildRig(img, Creatures.rigType(item)) : null),   // the rig of the sheet it was drawn on
     spawn: spawnDrawn,
     exit: (f, side) => { f.exiting = side; f.entering = false; f.dir = side; f.pause = 0; },
     fade: (f) => { f.leaving = true; },

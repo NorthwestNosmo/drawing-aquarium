@@ -30,7 +30,7 @@ try { const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).scene; if (SCENE
 const LAND = ['cow', 'sheep', 'pig', 'horse', 'prince', 'princess', 'animal']; // countryside; the rest live in the ocean
 const TYPES = ['fish', 'turtle', 'crab', 'seahorse', 'jelly', 'cow', 'sheep', 'pig', 'horse', 'prince', 'princess', 'animal'];
 // later sheet designs of a kind (see Creatures.DESIGNS); a drawing without one uses the kind's first design
-const DESIGNS = { horse2: 'horse', prince2: 'prince', princess2: 'princess' };
+const DESIGNS = { horse2: 'horse', prince2: 'prince', princess2: 'princess', jelly2: 'jelly', cow2: 'cow', sheep2: 'sheep', pig2: 'pig', turtle2: 'turtle', crab2: 'crab', seahorse2: 'seahorse' };
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',

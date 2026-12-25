@@ -17,8 +17,7 @@
   @media print {
     .noprint { display: none !important; }
     .sheet { margin: 0; max-width: none; }
-    h1 { font-size: 22pt; } p { font-size: 11pt; margin-bottom: 4mm; }
-    #art svg { width: 100%; height: 150mm; max-height: 150mm; }
+    #art svg { width: 100%; height: 180mm; max-height: 180mm; }   /* the printout is the outline alone: no title, no words */
   }
 </style>
 </head>
@@ -38,21 +37,16 @@
   <a href="?type=animal" data-t="animal">🐾 Any animal</a>
 </div>
 <div class="sheet">
-  <h1 id="title"></h1>
-  <p id="tip"></p>
+  <h1 id="title" class="noprint"></h1>
+  <p id="tip" class="noprint"></p>
   <div id="art"></div>
 </div>
 <div class="noprint" style="text-align:center;margin:16px"><button onclick="print()" style="font-size:18px;padding:10px 20px">Print</button></div>
 
 <template id="fish">
+  <!-- trout outline traced from "Trout fish silhouette vector image" (OpenClipart, CC0, freesvg.org/trout-fish-silhouette-vector-image) -->
   <svg viewBox="0 0 1000 560" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#bbb" stroke-width="5" stroke-linejoin="round">
-    <path d="M300 280 C 380 120, 640 110, 780 230 C 820 260, 820 300, 780 330 C 640 450, 380 440, 300 280 Z"/>
-    <path d="M305 280 L 150 150 C 185 230, 185 330, 150 410 Z"/>
-    <path d="M470 160 C 520 70, 610 80, 660 175"/>
-    <path d="M500 400 C 530 470, 590 470, 620 410"/>
-    <circle cx="720" cy="250" r="18"/>
-    <path d="M640 190 C 610 250, 610 310, 640 370"/>
-    <path stroke="#ddd" stroke-dasharray="14 10" d="M820 520 L 960 520 M 940 505 L 960 520 L 940 535"/>
+    <path d="M504 110 L513 113 L532 126 L574 166 L591 179 L611 182 L675 184 L725 190 L801 207 L835 217 L864 228 L884 239 L897 250 L899 258 L895 266 L900 273 L900 276 L897 281 L889 286 L869 295 L813 310 L791 313 L741 326 L734 332 L710 363 L700 372 L695 372 L692 368 L689 343 L687 340 L684 339 L611 347 L556 348 L550 351 L543 362 L534 371 L530 372 L524 367 L520 367 L495 390 L482 398 L477 394 L475 387 L484 345 L482 340 L477 339 L418 332 L399 331 L384 333 L326 364 L300 375 L292 378 L285 375 L281 370 L273 339 L272 312 L275 309 L283 307 L287 304 L285 301 L280 299 L260 296 L232 297 L144 324 L121 327 L101 327 L100 324 L107 297 L109 293 L114 287 L114 278 L118 263 L117 252 L109 229 L110 221 L108 211 L109 183 L111 180 L120 179 L151 188 L184 204 L214 222 L231 227 L245 228 L268 227 L270 224 L266 219 L265 216 L269 212 L276 209 L287 209 L311 217 L323 218 L450 199 L457 197 L458 193 L454 190 L442 186 L440 184 L441 181 L443 177 L458 165 L482 138 Z"/>
   </svg>
 </template>
 <template id="animal">
@@ -74,7 +68,7 @@ if (type === 'animal') {
   art.appendChild(document.getElementById('animal').content.cloneNode(true));
 } else if (type === 'fish') {
   document.getElementById('title').textContent = 'Draw & color your fish!';
-  document.getElementById('tip').textContent = 'Color inside the outline, or draw your very own fish. Keep it facing the arrow →';
+  document.getElementById('tip').textContent = 'Color inside the outline, or draw your very own fish facing the same way.';
   art.appendChild(document.getElementById('fish').content.cloneNode(true));
 } else {
   const label = Creatures.DEFS[sheet].label.toLowerCase();

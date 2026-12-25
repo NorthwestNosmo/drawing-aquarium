@@ -475,13 +475,52 @@
     if (barrier) for (let i = 0; i < N; i++) if (barrier[i] && final[i] && !ink[i]) { const p = i * 4; px[p] = px[p + 1] = px[p + 2] = bg[i] * 0.3; }
 
     // --- 5b. Soft alpha (3x3 box blur of the mask) + flat-field colours
+    // flat-field (paper -> white), then make crayon look vivid on a projector:
+    // deepen colours away from white (white stays white) and lift saturation.
+    const colour = (i, od, o) => {
+      const p = i * 4, k = 255 / bg[i];
+      let r = Math.min(255, px[p] * k * WB[0]), g = Math.min(255, px[p + 1] * k * WB[1]), b = Math.min(255, px[p + 2] * k * WB[2]);
+      const D = 1.35;
+      r = 255 - (255 - r) * D; g = 255 - (255 - g) * D; b = 255 - (255 - b) * D;
+      const l = 0.299 * r + 0.587 * g + 0.114 * b;
+      const S = 1.6;
+      od[o] = l + (r - l) * S; od[o + 1] = l + (g - l) * S; od[o + 2] = l + (b - l) * S;
+    };
+    // A printed sheet lined up by SheetCheck: the sheet's own silhouette is the mask. The photo is
+    // sampled straight into sheet coordinates (the sheet's bounding box), so every drawing of a
+    // sheet comes out the same shape and each part lands exactly on its piece of the rig.
+    // Anything outside the silhouette is ignored, whatever the paper flood found.
+    const sheet = barrier && opt.barrier.sheet;
+    let crop, cw, ch;
+    if (sheet) {
+      const b = sheet.bbox, [ma, mb, mc, md, me, mf] = sheet.M, k = Math.sqrt(Math.abs(ma * md - mb * mc));
+      cw = Math.max(1, Math.round((b.x1 - b.x0) * k)); ch = Math.max(1, Math.round((b.y1 - b.y0) * k));
+      const sc = document.createElement('canvas'); sc.width = cw; sc.height = ch;
+      const sg = sc.getContext('2d', { willReadFrequently: true });
+      sg.setTransform(k, 0, 0, k, -b.x0 * k, -b.y0 * k);
+      sg.drawImage(sheet.sil.img, sheet.sil.vx, sheet.sil.vy, sheet.sil.vw, sheet.sil.vh);
+      const out = sg.getImageData(0, 0, cw, ch), od = out.data;
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const o = (y * cw + x) * 4, a = od[o + 3];
+        if (!a) continue;
+        const X = b.x0 + (x + 0.5) / k, Y = b.y0 + (y + 0.5) / k;
+        const sx = Math.round(ma * X + mc * Y + me), sy = Math.round(mb * X + md * Y + mf);
+        if (sx < 0 || sy < 0 || sx >= w || sy >= h) { od[o + 3] = 0; continue; }
+        colour(sy * w + sx, od, o);
+        od[o + 3] = a;
+      }
+      sg.setTransform(1, 0, 0, 1, 0, 0); sg.putImageData(out, 0, 0);
+      crop = sc;
+      const cs = [[b.x0, b.y0], [b.x1, b.y1]].map(([X, Y]) => [ma * X + mc * Y + me, mb * X + md * Y + mf]);
+      minX = Math.round(Math.min(cs[0][0], cs[1][0])); minY = Math.round(Math.min(cs[0][1], cs[1][1]));
+    } else {
     const pad = 3;
     // a repaired printed sheet: crop to where the sheet's box was fitted (see SheetCheck.repair)
     const box = barrier && opt.barrier.box;
     if (box) { minX = Math.max(0, box.x0); minY = Math.max(0, box.y0); maxX = Math.min(w - 1, box.x1); maxY = Math.min(h - 1, box.y1); }
     minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
     maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(h - 1, maxY + pad);
-    const cw = maxX - minX + 1, ch = maxY - minY + 1;
+    cw = maxX - minX + 1; ch = maxY - minY + 1;
     const out = new ImageData(cw, ch);
     const od = out.data;
     for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
@@ -493,22 +532,14 @@
         a += final[yy * w + xx]; n++;
       }
       const alpha = final[i] ? a / n : a / n * 0.5;
-      const o = (y * cw + x) * 4, p = i * 4;
-      const k = 255 / bg[i];
-      // flat-field (paper -> white), then make crayon look vivid on a projector:
-      // deepen colours away from white (white stays white) and lift saturation.
-      let r = Math.min(255, px[p] * k * WB[0]), g = Math.min(255, px[p + 1] * k * WB[1]), b = Math.min(255, px[p + 2] * k * WB[2]);
-      const D = 1.35;
-      r = 255 - (255 - r) * D; g = 255 - (255 - g) * D; b = 255 - (255 - b) * D;
-      const l = 0.299 * r + 0.587 * g + 0.114 * b;
-      const S = 1.6;
-      r = l + (r - l) * S; g = l + (g - l) * S; b = l + (b - l) * S;
-      od[o] = r; od[o + 1] = g; od[o + 2] = b;
+      const o = (y * cw + x) * 4;
+      colour(i, od, o);
       od[o + 3] = Math.round(Math.min(1, alpha * 1.6) * 255);
     }
-    const crop = document.createElement('canvas');
+    crop = document.createElement('canvas');
     crop.width = cw; crop.height = ch;
     crop.getContext('2d').putImageData(out, 0, 0);
+    }
 
     // --- scale & flip into final sprite (always stored facing right)
     const s = Math.min(1, OUT_MAX / Math.max(cw, ch));

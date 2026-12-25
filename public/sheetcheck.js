@@ -309,7 +309,8 @@
     const fp = best.fit, mxs = (Creatures.DEFS[best.kind].bbox.x0 + Creatures.DEFS[best.kind].bbox.x1) / 2, mys = (Creatures.DEFS[best.kind].bbox.y0 + Creatures.DEFS[best.kind].bbox.y1) / 2;
     const co = Math.cos(fp.r), si = Math.sin(fp.r);
     // x' = cx + (x-mxs)kx·cos - (y-mys)ky·sin ;  y' = cy + (x-mxs)kx·sin + (y-mys)ky·cos
-    sg.setTransform(fp.kx * co, fp.kx * si, -fp.ky * si, fp.ky * co, fp.cx - mxs * fp.kx * co + mys * fp.ky * si, fp.cy - mxs * fp.kx * si - mys * fp.ky * co);
+    const M = [fp.kx * co, fp.kx * si, -fp.ky * si, fp.ky * co, fp.cx - mxs * fp.kx * co + mys * fp.ky * si, fp.cy - mxs * fp.kx * si - mys * fp.ky * co];
+    sg.setTransform(...M);
     sg.drawImage(sil.img, sil.vx, sil.vy, sil.vw, sil.vh);
     const sd = sg.getImageData(0, 0, w, h).data;
     let shape = new Uint8Array(w * h);
@@ -323,7 +324,8 @@
     // cut lines (placed by that box) fall on the fitted outline, not on a stray line beside it
     const bbx = Creatures.DEFS[best.kind].bbox, cs = [[bbx.x0, bbx.y0], [bbx.x1, bbx.y0], [bbx.x0, bbx.y1], [bbx.x1, bbx.y1]].map(([x, y]) => best.fit.place(x, y));
     const box = { x0: Math.min(...cs.map((c) => c[0])), y0: Math.min(...cs.map((c) => c[1])), x1: Math.max(...cs.map((c) => c[0])), y1: Math.max(...cs.map((c) => c[1])) };
-    const barrier = { mask, shape, box, w, h };
+    // sheet: sheet -> photo transform and silhouette, so Cutout masks with the sheet and outputs in sheet coordinates
+    const barrier = { mask, shape, box, w, h, sheet: { M, bbox: Creatures.DEFS[best.kind].bbox, sil } };
     return { res: Cutout.cutout(src, { ...opt, barrier }), kind: Creatures.kindOf(best.kind), sheet: best.kind, barrier, on: best.fit.on, explained: best.explained };
   }
 
